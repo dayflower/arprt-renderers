@@ -87,7 +87,7 @@ need separate rendering verification.
 The standard image embeds static Barlow Condensed Regular, Italic, Bold and
 Bold Italic. Bold is the default. For Japanese, build with fonts that contain
 the required glyphs. Follow [the custom font build instructions](custom-fonts/README.md)
-to supply four static OpenType font files and their licenses. Missing glyphs
+to select a build-time font manifest with static OpenType fonts and their licenses. Missing glyphs
 use the font's normal drawing behavior. No system font installation is needed.
 The image distributes the font and CLDR license notices.
 

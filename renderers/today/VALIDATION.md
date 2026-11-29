@@ -68,3 +68,12 @@ ghcr.io/dayflower/arprt-renderer-today@sha256:f0da1ebe05bfff0c2256caf820c91aba9f
 After publication, the digest passed `container-check` on native Linux amd64.
 Postpublication native arm64 execution, Kubernetes Job scheduling and output
 collection, and physical display acceptance remain unverified.
+
+## Font manifest verification
+
+The standard manifest reproduced all four Barlow Condensed files and the font
+license byte for byte. The documented JSON example built locally and under
+Docker with one Noto Sans CJK JP Bold input shared across all four slots. Both
+images passed the Linux amd64 container check. The custom image rendered the
+Japanese default in both orientations under Job restrictions and included
+the Noto and CLDR license files.

@@ -4,12 +4,14 @@ ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 RUN apk add --no-cache python3
 COPY renderers/today/go.mod renderers/today/go.sum ./
 RUN go mod download && go mod verify
-COPY renderers/today/prepare_assets.py ./
+COPY renderers/today/prepare_assets.py renderers/today/fonts.default.json ./
 COPY renderers/today/custom-fonts/ ./custom-fonts/
-RUN python3 prepare_assets.py
+ARG FONT_MANIFEST
+RUN python3 prepare_assets.py --font-manifest "$FONT_MANIFEST"
 COPY renderers/today/*.go ./
 RUN go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/renderer . && \
-    cp -r assets/licenses /out/licenses && \
+    mkdir -p /out/licenses && \
+    cp -r assets/licenses /out/licenses/assets && \
     cp /usr/local/go/LICENSE /out/licenses/Go-LICENSE && \
     for module in github.com/lestrrat-go/strftime golang.org/x/image golang.org/x/text golang.org/x/sys; do \
         source="$(go list -m -f '{{.Dir}}' "$module")"; name="${module##*/}"; \
