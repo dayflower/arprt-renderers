@@ -17,7 +17,7 @@ renderers/today/dist/renderer --context /absolute/context.json --output /absolut
 `/arprt/output.png`. Omit `--config` to use the default English display for
 Asia/Tokyo. Use `--config /absolute/config.json` to customize the date.
 [screen.yaml](screen.yaml) shows a ConfigMap-backed Screen with a 30-minute
-refresh interval. Set its image to an available Today build before applying it.
+refresh interval and pins the published image by digest.
 The date changes on the first successful render after local midnight. ARPRT
 controls the schedule.
 
@@ -130,5 +130,9 @@ and the recorded validation scope.
 Normal CI calls [check-today.yaml](../../.github/workflows/check-today.yaml).
 An independent `today/vMAJOR.MINOR.PATCH` release verifies Today and publishes
 the exact tested native Linux amd64 and arm64 images as
-`ghcr.io/dayflower/arprt-renderer-today`. The
+`ghcr.io/dayflower/arprt-renderer-today`.
+[Today 0.1.0](https://github.com/dayflower/arprt-renderers/releases/tag/today/v0.1.0)
+is available at `ghcr.io/dayflower/arprt-renderer-today:0.1.0`.
+See the [publication record](VALIDATION.md#2026-11-29-today-010-publication)
+for the verified digest and validation scope. The
 [release guide](../../notes/RELEASE.md) documents the release coordinator.
