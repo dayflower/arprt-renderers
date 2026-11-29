@@ -77,3 +77,25 @@ Docker with one Noto Sans CJK JP Bold input shared across all four slots. Both
 images passed the Linux amd64 container check. The custom image rendered the
 Japanese default in both orientations under Job restrictions and included
 the Noto and CLDR license files.
+
+## 2026-11-29 Today 0.1.1 publication
+
+[Today 0.1.1](https://github.com/dayflower/arprt-renderers/releases/tag/today/v0.1.1)
+was published from `511dd4775a2cdba3036ffd8dff559d05763ef9ca`. The
+[main CI run](https://github.com/dayflower/arprt-renderers/actions/runs/46221940196)
+and [release workflow](https://github.com/dayflower/arprt-renderers/actions/runs/46222071515)
+passed. The release workflow built and tested the production images natively
+on Linux amd64 and arm64 under the Job security restrictions.
+
+Anonymous pulls of `ghcr.io/dayflower/arprt-renderer-today:0.1.1` and the
+index digest below passed on both platforms with a fresh Docker configuration.
+Both images matched the expected OCI source, version and revision labels.
+The [Screen example](screen.yaml) pins the verified index.
+
+```text
+ghcr.io/dayflower/arprt-renderer-today@sha256:022dae32924ef2d45f43b6393d17f7738e28acc67c341dade9ab57101a38a1a6
+```
+
+After publication, the digest passed `container-check` on native Linux amd64.
+Postpublication native arm64 execution, Kubernetes Job scheduling and output
+collection, and physical display acceptance remain unverified.
