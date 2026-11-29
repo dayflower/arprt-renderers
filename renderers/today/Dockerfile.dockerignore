@@ -1,0 +1,14 @@
+**
+!LICENSE
+!renderers/
+!renderers/today/
+!renderers/today/Dockerfile
+!renderers/today/go.mod
+!renderers/today/go.sum
+!renderers/today/*.go
+!renderers/today/prepare_assets.py
+!renderers/today/custom-fonts/
+!renderers/today/custom-fonts/README.md
+!renderers/today/custom-fonts/*.ttf
+!renderers/today/custom-fonts/LICENSE*
+!renderers/today/THIRD_PARTY_NOTICES.md

@@ -1,0 +1,43 @@
+# Synthetic example. Set image to an available Today image before applying.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: today-config-v1
+data:
+  config.json: |
+    {
+      "version": 1,
+      "timezone": "Asia/Tokyo",
+      "locale": "en",
+      "lines": [
+        {"format": "%B %-d", "fontSize": 112},
+        {"format": "%A", "fontSize": 64}
+      ]
+    }
+---
+apiVersion: arprt.dayflower.github.io/v1alpha1
+kind: ArprtScreen
+metadata:
+  name: today
+spec:
+  refreshInterval: 30m
+  source:
+    job:
+      volumes:
+        - name: config
+          configMap:
+            name: today-config-v1
+      renderer:
+        image: ghcr.io/dayflower/arprt-renderer-today:0.1.0
+        args:
+          - --config
+          - /etc/today/config.json
+        volumeMounts:
+          - {name: config, mountPath: /etc/today, readOnly: true}
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 192Mi

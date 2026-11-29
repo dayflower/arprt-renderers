@@ -15,6 +15,7 @@ Release, rather than in this procedure.
 | `prometheus` | `renderers/prometheus/` | `prometheus/vMAJOR.MINOR.PATCH` | `release-prometheus.yaml` | `ghcr.io/dayflower/arprt-renderer-prometheus` |
 | `countdown` | `renderers/countdown/` | `countdown/vMAJOR.MINOR.PATCH` | `release-countdown.yaml` | `ghcr.io/dayflower/arprt-renderer-countdown` |
 | `swatch` | `renderers/swatch/` | `swatch/vMAJOR.MINOR.PATCH` | `release-swatch.yaml` | `ghcr.io/dayflower/arprt-renderer-swatch` |
+| `today` | `renderers/today/` | `today/vMAJOR.MINOR.PATCH` | `release-today.yaml` | `ghcr.io/dayflower/arprt-renderer-today` |
 
 ## Initial setup
 

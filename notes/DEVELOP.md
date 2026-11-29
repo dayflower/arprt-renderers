@@ -328,6 +328,20 @@ conversion; see the renderer [README](../renderers/swatch/README.md) for use and
 browser, cluster and physical-display limits. Swatch 0.1.0 is published for
 Linux amd64/arm64; its renderer documents record the verified public digest.
 
+## Today development
+
+Today owns an independent Go module, pinned build-time CLDR and font assets,
+fixtures, container checker and release guards. Run
+`make -C renderers/today setup` before local source checks to generate the
+embedded assets. The Docker build uses the same asset generator.
+
+Normal CI calls `check-today.yaml` for source checks and native amd64/arm64
+container checks. Releases call only this workflow and publish the tested
+images without rebuilding. The scratch image needs no runtime network,
+browser or system fonts. See the [Today README](../renderers/today/README.md)
+for configuration and the [validation record](../renderers/today/VALIDATION.md)
+for preview, architecture, cluster and physical-display scope.
+
 ## Common release coordinator
 
 `tools/release.py` is a repository-level operator tool for bump/check/publish/status,

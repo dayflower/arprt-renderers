@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "timezone": "Asia/Tokyo",
+  "locale": "en",
+  "font": {"weight": 700, "style": "normal"},
+  "lines": [
+    {"format": "%B %-d", "fontSize": 112},
+    {"format": "%A", "fontSize": 64},
+    {"format": "%Y", "fontSize": 40}
+  ]
+}
