@@ -9,7 +9,7 @@ from pathlib import Path
 TODAY = Path(__file__).resolve().parent
 
 
-def check(image):
+def check(image, font_manifest):
     platform = subprocess.check_output(
         ["docker", "image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", image],
         text=True,
@@ -28,6 +28,8 @@ def check(image):
                 "build",
                 "--platform",
                 platform,
+                "--build-arg",
+                f"FONT_MANIFEST={font_manifest}",
                 "--target",
                 "test-export",
                 "--output",
@@ -82,4 +84,8 @@ def check(image):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True)
-    check(parser.parse_args().image)
+    parser.add_argument(
+        "--font-manifest", default="", help="JSON font manifest used to build the image"
+    )
+    args = parser.parse_args()
+    check(args.image, args.font_manifest)

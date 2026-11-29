@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate the embedded Today assets from pinned upstream sources."""
 
+import argparse
 import hashlib
 import io
 import json
@@ -8,23 +9,18 @@ import re
 import shutil
 import tarfile
 from pathlib import Path
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 CLDR_VERSION = "48.0.0"
 CLDR_ARCHIVE = f"cldr-dates-full-{CLDR_VERSION}.tgz"
 CLDR_SHA256 = "72fece9f1c86dc2a5e5ae71fdece65f0dc9907ce4371453b3033cb6ed0c2438b"
-BARLOW_SOURCE = (
-    "https://raw.githubusercontent.com/google/fonts/"
-    "60824dce48f7dd28fe7d65559f2da1f6e04e585b/ofl/barlowcondensed"
-)
-BARLOW_SHA256 = {
-    "Regular.ttf": "583cec5da3b84bc4dc7c9c72e2a565c94d34e431518b19d7e250b7830ad5f996",
-    "Italic.ttf": "063615da0a64f318397de2afac330dfbfbbf4cdb562a9987cb72bfdcbd37ba7c",
-    "Bold.ttf": "e476562ec9c1e16cf16475895b511f08c804f438cc9a9f80a44ea50a0eeb5b65",
-    "BoldItalic.ttf": "d8694f65cd70c3e5e600ead37657aab0adb5f63b275d0c1f6f4a7046de222145",
-    "Barlow-OFL.txt": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f",
+FONT_SLOTS = {
+    "regular": "Regular.ttf",
+    "italic": "Italic.ttf",
+    "bold": "Bold.ttf",
+    "boldItalic": "BoldItalic.ttf",
 }
-FONT_SLOTS = tuple(name for name in BARLOW_SHA256 if name.endswith(".ttf"))
 WEEKDAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")
 MONTHS = tuple(str(month) for month in range(1, 13))
 DATE_FIELDS = {
@@ -113,8 +109,91 @@ def generate_locales(archive):
     ), license_text
 
 
-def prepare_fonts(cache, custom):
-    slots = {name: custom / name for name in FONT_SLOTS}
+def validate_font_source(source, label):
+    if not isinstance(source, dict):
+        raise ValueError(f"{label} must be a source object")
+    if source.keys() == {"path"}:
+        path = source["path"]
+        if not isinstance(path, str) or not path or Path(path).is_absolute():
+            raise ValueError(f"{label} needs a nonempty relative path")
+        return
+    if source.keys() == {"url", "sha256"}:
+        url = source["url"]
+        if (
+            not isinstance(url, str)
+            or not url.startswith("https://")
+            or not urlsplit(url).hostname
+        ):
+            raise ValueError(f"{label} needs an HTTPS URL")
+        digest = source["sha256"]
+        if not isinstance(digest, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", digest):
+            raise ValueError(f"{label} needs a 64-digit SHA-256")
+        return
+    raise ValueError(f"{label} needs either path or url and sha256")
+
+
+def read_font_source(source, directory, cache):
+    if "path" in source:
+        return (directory / source["path"]).read_bytes()
+    digest = source["sha256"].lower()
+    return fetch(cache, digest, source["url"], digest)
+
+
+def unique_fields(entries):
+    fields = {}
+    for key, value in entries:
+        if key in fields:
+            raise ValueError(f"duplicate manifest key: {key}")
+        fields[key] = value
+    return fields
+
+
+def load_font_manifest(path, cache):
+    manifest = json.loads(
+        path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields
+    )
+    if not isinstance(manifest, dict) or manifest.keys() != {
+        "version",
+        "fonts",
+        "licenses",
+    }:
+        raise ValueError("font manifest must contain version, fonts and licenses")
+    if type(manifest["version"]) is not int or manifest["version"] != 1:
+        raise ValueError("font manifest version must be 1")
+    fonts = manifest["fonts"]
+    if not isinstance(fonts, dict) or fonts.keys() != FONT_SLOTS.keys():
+        raise ValueError("fonts must contain regular, italic, bold and boldItalic")
+    licenses = manifest["licenses"]
+    if not isinstance(licenses, dict) or not licenses:
+        raise ValueError("font manifest must contain at least one license")
+    for filename in licenses:
+        if (
+            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", filename)
+            or filename == "CLDR-LICENSE"
+        ):
+            raise ValueError(f"invalid font license filename: {filename!r}")
+    for slot, source in fonts.items():
+        validate_font_source(source, f"font {slot}")
+    for filename, source in licenses.items():
+        validate_font_source(source, f"license {filename}")
+
+    return (
+        {
+            FONT_SLOTS[slot]: read_font_source(source, path.parent, cache)
+            for slot, source in fonts.items()
+        },
+        {
+            name: read_font_source(source, path.parent, cache)
+            for name, source in licenses.items()
+        },
+    )
+
+
+def prepare_fonts(cache, custom, default_manifest, manifest):
+    if manifest is not None:
+        return load_font_manifest(manifest, cache)
+
+    slots = {name: custom / name for name in FONT_SLOTS.values()}
     licenses = sorted(path for path in custom.glob("LICENSE*") if path.is_file())
     if any(path.exists() for path in slots.values()) or licenses:
         if not all(path.is_file() for path in slots.values()) or not licenses:
@@ -125,19 +204,15 @@ def prepare_fonts(cache, custom):
             {name: path.read_bytes() for name, path in slots.items()},
             {f"Font-{path.name}": path.read_bytes() for path in licenses},
         )
-
-    files = {}
-    for name, digest in BARLOW_SHA256.items():
-        upstream = "OFL.txt" if name == "Barlow-OFL.txt" else f"BarlowCondensed-{name}"
-        files[name] = fetch(cache, name, f"{BARLOW_SOURCE}/{upstream}", digest)
-    license_text = files.pop("Barlow-OFL.txt")
-    return files, {"Barlow-OFL.txt": license_text}
+    return load_font_manifest(default_manifest, cache)
 
 
-def main():
-    root = Path(__file__).resolve().parent
+def prepare_assets(root, manifest):
     cache = root / "dist" / "assets-cache"
     cache.mkdir(parents=True, exist_ok=True)
+    fonts, licenses = prepare_fonts(
+        cache, root / "custom-fonts", root / "fonts.default.json", manifest
+    )
     archive = fetch(
         cache,
         CLDR_ARCHIVE,
@@ -145,7 +220,6 @@ def main():
         CLDR_SHA256,
     )
     locales, cldr_license = generate_locales(archive)
-    fonts, licenses = prepare_fonts(cache, root / "custom-fonts")
     assets = root / "assets"
     assets.mkdir(exist_ok=True)
     (assets / "locales.json").write_text(locales, encoding="utf-8")
@@ -158,6 +232,19 @@ def main():
     licenses["CLDR-LICENSE"] = cldr_license
     for name, content in licenses.items():
         (license_dir / name).write_bytes(content)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--font-manifest", help="JSON font manifest")
+    args = parser.parse_args()
+    try:
+        prepare_assets(
+            Path(__file__).resolve().parent,
+            Path(args.font_manifest) if args.font_manifest else None,
+        )
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"{parser.prog}: {error}\n")
 
 
 if __name__ == "__main__":
