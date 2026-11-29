@@ -44,3 +44,5 @@ jobs:
 
   swatch:
     uses: ./.github/workflows/check-swatch.yaml
+  today:
+    uses: ./.github/workflows/check-today.yaml

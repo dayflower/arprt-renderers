@@ -1,0 +1,47 @@
+# Today validation
+
+## Local validation, 2026-11-29
+
+- Fixed-clock cases cover the Tokyo midnight boundary, a leap day, the new
+  year, UTC and a different local date in Los Angeles. Locale tests cover
+  default and abbreviated English and Japanese, exact regional selection,
+  fallback to a base language and rejection of unknown tags. All 766 bundled
+  locale defaults compile and expand.
+- Reviewed the landscape and upright portrait previews for one, two and three
+  lines, all four Barlow Condensed faces, a long month name with inline year,
+  and the Japanese default display. The chosen defaults are 112/64 px text,
+  24 px padding, 12 px line gap and a 12 px shrink floor for inputs of at least
+  12 px. Portrait checks use an asymmetric safe area and exercise shrinking.
+- The standard production image passed the native Linux amd64 container check
+  with networking disabled, a read-only root, UID/GID 1000, no capabilities
+  and a writable output directory. The exported test binary exercised the
+  shipped CLI through both palettes, all four clockwise rotations, default
+  and custom paths, and preservation of the prior PNG after a failed render.
+  Unit tests also check preservation after cancellation and verify that the
+  output is an opaque 800 × 480 RGB PNG.
+- A Linux amd64 custom image with Noto Sans CJK JP Bold in all four slots
+  rendered the Japanese default in both orientations under the same Job
+  restrictions. Using that single typeface in four slots verified embedding
+  and rendering, with Barlow Condensed covering distinct styles and weights.
+
+Reproduce the fixed-date layout previews after running `make setup` in this
+directory. Set `TODAY_JAPANESE_FONT` to a static Japanese OpenType font to
+include the Japanese images.
+
+```sh
+mkdir -p dist/previews
+TODAY_PREVIEW_DIR="$PWD/dist/previews" \
+TODAY_JAPANESE_FONT=/absolute/path/to/NotoSansCJKjp-Bold.otf \
+go test -v -run 'TestLayoutOrientations|TestFitAndFailure|TestJapaneseCustomFont'
+```
+
+The Japanese check used [Noto Sans CJK JP Bold from Sans 2.004][noto],
+SHA-256 `e53dcb0dcb2922e45d01aae1ebd2f382bb81d4229b18b6b883bd170678af1f76`.
+
+The Go binary cross-compiled for Linux arm64. Native arm64 container
+execution is assigned to the arm64 CI runner and has not been run locally. Kubernetes Job scheduling, output collection and
+the first scheduled render after local midnight have not been tested in a
+cluster. Physical readability on gray4 and Spectra 6 remains unverified.
+The renderer was exercised against synthetic inputs for both palettes.
+
+[noto]: https://github.com/notofonts/noto-cjk/blob/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/OTF/Japanese/NotoSansCJKjp-Bold.otf
