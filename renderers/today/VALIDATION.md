@@ -45,3 +45,26 @@ cluster. Physical readability on gray4 and Spectra 6 remains unverified.
 The renderer was exercised against synthetic inputs for both palettes.
 
 [noto]: https://github.com/notofonts/noto-cjk/blob/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/OTF/Japanese/NotoSansCJKjp-Bold.otf
+
+## 2026-11-29 Today 0.1.0 publication
+
+[Today 0.1.0](https://github.com/dayflower/arprt-renderers/releases/tag/today/v0.1.0)
+was published from `fb6d6b6ea570ee65e2103674de9cfc4a0ea230fa`. The
+[main CI run](https://github.com/dayflower/arprt-renderers/actions/runs/46215420113)
+and [release workflow](https://github.com/dayflower/arprt-renderers/actions/runs/46215602697)
+passed. The release workflow built and tested the production images natively
+on Linux amd64 and arm64 under the Job security restrictions, then published
+the tested images without rebuilding.
+
+Anonymous pulls of `ghcr.io/dayflower/arprt-renderer-today:0.1.0` and the index
+digest below passed for both platforms with a fresh Docker configuration.
+The pulled images matched the expected platform and OCI source, version and
+revision labels. The [Screen example](screen.yaml) pins the verified index.
+
+```text
+ghcr.io/dayflower/arprt-renderer-today@sha256:f0da1ebe05bfff0c2256caf820c91aba9f3003b8f4c3831bdd641ff002fbfd6d
+```
+
+After publication, the digest passed `container-check` on native Linux amd64.
+Postpublication native arm64 execution, Kubernetes Job scheduling and output
+collection, and physical display acceptance remain unverified.
