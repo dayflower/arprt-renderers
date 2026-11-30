@@ -125,8 +125,8 @@ for a particular palette. The yellow above is a `spectra6` reference color.
 
 ### Cycling by display delivery
 
-For `cycle` with `render` and multiple pairs, use a Today image built from a
-revision with this feature and an ARPRT version with Renderer State support.
+For `cycle` with `render` and multiple pairs, use Today 0.2.0 or later and an
+ARPRT version with Renderer State support.
 Enable state on the Screen's Job source:
 
 ```yaml
@@ -195,8 +195,8 @@ Normal CI calls [check-today.yaml](../../.github/workflows/check-today.yaml).
 An independent `today/vMAJOR.MINOR.PATCH` release verifies Today and publishes
 the exact tested native Linux amd64 and arm64 images as
 `ghcr.io/dayflower/arprt-renderer-today`.
-[Today 0.1.1](https://github.com/dayflower/arprt-renderers/releases/tag/today/v0.1.1)
-is available at `ghcr.io/dayflower/arprt-renderer-today:0.1.1`.
-See the [publication record](VALIDATION.md#2026-11-29-today-011-publication)
+[Today 0.2.0](https://github.com/dayflower/arprt-renderers/releases/tag/today/v0.2.0)
+is available at `ghcr.io/dayflower/arprt-renderer-today:0.2.0`.
+See the [publication record](VALIDATION.md#2026-11-30-today-020-publication)
 for the verified digest and validation scope. The
 [release guide](../../notes/RELEASE.md) documents the release coordinator.
