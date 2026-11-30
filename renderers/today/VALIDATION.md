@@ -69,6 +69,28 @@ After publication, the digest passed `container-check` on native Linux amd64.
 Postpublication native arm64 execution, Kubernetes Job scheduling and output
 collection, and physical display acceptance remain unverified.
 
+## 2026-11-30 Today 0.2.0 publication
+
+[Today 0.2.0](https://github.com/dayflower/arprt-renderers/releases/tag/today/v0.2.0)
+was published from `10d1dfc7a76b71568e860115521e56a8a964a3eb`. The
+[main CI run](https://github.com/dayflower/arprt-renderers/actions/runs/46345838978)
+and [release workflow](https://github.com/dayflower/arprt-renderers/actions/runs/46346030328)
+passed. The release workflow built and tested the production images natively
+on Linux amd64 and arm64 under the Job security restrictions.
+
+Anonymous pulls of `ghcr.io/dayflower/arprt-renderer-today:0.2.0` and the
+index digest below passed on both platforms with a fresh Docker configuration.
+Both images matched the expected platform and OCI source, version and revision
+labels. The [Screen example](screen.yaml) pins the verified index.
+
+```text
+ghcr.io/dayflower/arprt-renderer-today@sha256:fa7625e623bdc42b14b777e5cceccfe8a06d0199a403847578b89c53e912245c
+```
+
+After publication, the digest passed `container-check` on native Linux amd64.
+Postpublication native arm64 execution, Kubernetes Job scheduling and output
+collection, and physical display acceptance remain unverified.
+
 ## Font manifest verification
 
 The standard manifest reproduced all four Barlow Condensed files and the font

@@ -28,7 +28,7 @@ spec:
           configMap:
             name: today-config-v1
       renderer:
-        image: ghcr.io/dayflower/arprt-renderer-today@sha256:022dae32924ef2d45f43b6393d17f7738e28acc67c341dade9ab57101a38a1a6
+        image: ghcr.io/dayflower/arprt-renderer-today@sha256:fa7625e623bdc42b14b777e5cceccfe8a06d0199a403847578b89c53e912245c
         args:
           - --config
           - /etc/today/config.json
