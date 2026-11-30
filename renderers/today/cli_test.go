@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"image/color"
 	"io"
 	"os"
 	"os/exec"
@@ -80,7 +82,7 @@ func TestRunUsesOneClockAndPreservesOutput(t *testing.T) {
 	if err := run(ctx, args, io.Discard, now); err == nil {
 		t.Fatal("render succeeded after cancellation")
 	}
-	if err := writeOutput(ctx, output, []byte("cancelled")); err == nil {
+	if err := writeOutputs(ctx, output, []byte("cancelled"), "", nil); err == nil {
 		t.Fatal("output replacement succeeded after cancellation")
 	}
 	saveFile(t, config, []byte(`{"version":2}`))
@@ -132,5 +134,69 @@ func TestProductionCLI(t *testing.T) {
 	runCLI(false, "--context", "/input/context.json", "--output", output, "--config", config)
 	if !bytes.Equal(previous, readTestFile(t, output)) {
 		t.Fatal("CLI changed previous output after a failed render")
+	}
+	checkColorCycleCLI(t, runCLI)
+}
+
+func TestColorCycleCLI(t *testing.T) {
+	checkColorCycleCLI(t, func(wantSuccess bool, args ...string) {
+		t.Helper()
+		if err := run(t.Context(), args, io.Discard, time.Now); (err == nil) != wantSuccess {
+			t.Fatalf("%v: %v", args, err)
+		}
+	})
+}
+
+func checkColorCycleCLI(t *testing.T, runCLI func(bool, ...string)) {
+	t.Helper()
+	dir := t.TempDir()
+	input := filepath.Join(dir, "context.json")
+	output := filepath.Join(dir, "output.png")
+	result := filepath.Join(dir, "result.json")
+	config := filepath.Join(dir, "config.json")
+	contextData := contextJSON("spectra6", 90, "{}")
+	saveFile(t, input, contextData)
+	saveFile(t, config, []byte(`{"version":1,"lineGap":24,
+		"colors":[{"background":"#000000","foreground":"#fff338"},{}],
+		"colorSelection":{"interval":"render"}}`))
+	args := []string{"--context", input, "--output", output, "--config", config}
+	for i, want := range []color.RGBA{{A: 255}, {255, 255, 255, 255}} {
+		runCLI(true, args...)
+		img := assertPNG(t, readTestFile(t, output))
+		if got := color.RGBAModel.Convert(img.At(0, 0)); got != want {
+			t.Errorf("image %d background: got %v, want %v", i, got, want)
+		}
+		if i == 0 {
+			ink := false
+			for y := 0; y < img.Bounds().Dy() && !ink; y++ {
+				for x := 0; x < img.Bounds().Dx(); x++ {
+					if color.RGBAModel.Convert(img.At(x, y)) == (color.RGBA{255, 243, 56, 255}) {
+						ink = true
+						break
+					}
+				}
+			}
+			if !ink {
+				t.Fatal("image has no yellow foreground")
+			}
+		}
+		var state struct {
+			Version   string          `json:"version"`
+			NextState json.RawMessage `json:"nextState"`
+		}
+		if err := json.Unmarshal(readTestFile(t, result), &state); err != nil || state.Version != "v1" || string(state.NextState) != fmt.Sprintf(`{"colorIndex":%d}`, 1-i) {
+			t.Fatalf("unexpected result after image %d: version %q, state %s (%v)", i, state.Version, state.NextState, err)
+		}
+		saveFile(t, input, fmt.Appendf(nil, `{"rendererState":%s,%s`, state.NextState, contextData[1:]))
+	}
+	previous := readTestFile(t, output)
+	runCLI(false, append(args, "--result", input)...)
+	blockedResult := filepath.Join(dir, "result-directory")
+	if err := os.Mkdir(blockedResult, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runCLI(false, append(args, "--result", blockedResult)...)
+	if !bytes.Equal(previous, readTestFile(t, output)) {
+		t.Fatal("a result failure changed the previous PNG")
 	}
 }

@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	padding     = 24
-	lineGap     = 12
-	minFontSize = 12
+	padding        = 24
+	defaultLineGap = 12
+	minFontSize    = 12
 )
 
 type measuredLine struct {
@@ -30,7 +30,7 @@ func (c renderContext) safeBounds() image.Rectangle {
 	return image.Rect(i.Left, i.Top, w-i.Right, h-i.Bottom)
 }
 
-func render(ctx context.Context, target renderContext, lines []textLine, typeface *opentype.Font) (*image.RGBA, error) {
+func render(ctx context.Context, target renderContext, lines []textLine, typeface *opentype.Font, colors colorPair, lineGap int) (*image.RGBA, error) {
 	area := target.safeBounds().Inset(padding)
 	maxSize, minSize := 0, lines[0].size
 	for _, line := range lines {
@@ -46,6 +46,13 @@ func render(ctx context.Context, target renderContext, lines []textLine, typefac
 	if area.Empty() || minimum > float64(upper) {
 		return nil, errors.New("lines do not fit in the safe area at the minimum font size")
 	}
+	var gap fixed.Int26_6
+	if len(lines) > 1 {
+		if lineGap > area.Dy()/(len(lines)-1) {
+			return nil, errors.New("lineGap leaves no room for lines in the safe area")
+		}
+		gap = fixed.I(lineGap)
+	}
 	canvasWidth := fixed.I(area.Dx())
 	canvasHeight := fixed.I(area.Dy())
 	var best []measuredLine
@@ -56,7 +63,7 @@ func render(ctx context.Context, target renderContext, lines []textLine, typefac
 		}
 		size := (low + high) / 2
 		scale := float64(size) / 64 / float64(maxSize)
-		layout, height, err := measureLines(lines, typeface, scale, canvasWidth, canvasHeight)
+		layout, height, err := measureLines(lines, typeface, scale, canvasWidth, canvasHeight, gap)
 		if err != nil {
 			return nil, err
 		}
@@ -73,7 +80,8 @@ func render(ctx context.Context, target renderContext, lines []textLine, typefac
 
 	w, h := target.logicalSize()
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.Draw(img, img.Bounds(), image.NewUniform(colors.background), image.Point{}, draw.Src)
+	foreground := image.NewUniform(colors.foreground)
 	centerX := fixed.I(area.Min.X) + canvasWidth/2
 	top := fixed.I(area.Min.Y) + (canvasHeight-blockHeight)/2
 	for _, line := range best {
@@ -81,21 +89,21 @@ func render(ctx context.Context, target renderContext, lines []textLine, typefac
 			return nil, err
 		}
 		d := font.Drawer{
-			Dst: img, Src: image.Black, Face: line.face,
+			Dst: img, Src: foreground, Face: line.face,
 			Dot: fixed.Point26_6{
 				X: centerX - (line.bounds.Min.X+line.bounds.Max.X)/2,
 				Y: top - line.bounds.Min.Y,
 			},
 		}
 		d.DrawString(line.text)
-		top += line.bounds.Max.Y - line.bounds.Min.Y + fixed.I(lineGap)
+		top += line.bounds.Max.Y - line.bounds.Min.Y + gap
 	}
 	return img, nil
 }
 
-func measureLines(lines []textLine, typeface *opentype.Font, scale float64, width, height fixed.Int26_6) ([]measuredLine, fixed.Int26_6, error) {
+func measureLines(lines []textLine, typeface *opentype.Font, scale float64, width, height, gap fixed.Int26_6) ([]measuredLine, fixed.Int26_6, error) {
 	layout := make([]measuredLine, 0, len(lines))
-	blockHeight := fixed.I(lineGap * (len(lines) - 1))
+	blockHeight := gap * fixed.Int26_6(len(lines)-1)
 	var emHeight fixed.Int26_6
 	for _, line := range lines {
 		size := float64(line.size) * scale

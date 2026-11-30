@@ -111,7 +111,7 @@ func TestLayoutOrientations(t *testing.T) {
 func checkLayout(t *testing.T, name string, rotation int, lines []textLine, typeface *opentype.Font) {
 	t.Helper()
 	target := targetFor(rotation)
-	img, err := render(context.Background(), target, lines, typeface)
+	img, err := render(context.Background(), target, lines, typeface, defaultColors, defaultLineGap)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,18 +156,40 @@ func TestFitAndFailure(t *testing.T) {
 	target := targetFor(90)
 	lines := []textLine{{"September 30, 2026", 112}, {"Wednesday", 64}, {"2026", 40}}
 	area := target.safeBounds().Inset(padding)
-	full, _, err := measureLines(lines, face, 1, fixed.I(area.Dx()), fixed.I(area.Dy()))
+	full, _, err := measureLines(lines, face, 1, fixed.I(area.Dx()), fixed.I(area.Dy()), fixed.I(defaultLineGap))
 	if err != nil || full != nil {
 		t.Fatalf("expected the full-size text to need shrinking, got %v (%v)", full, err)
 	}
 	checkLayout(t, "shrink", 90, lines, face)
 
 	target.Target.SafeAreaInsets.Left = 410
-	if _, err := render(context.Background(), target, lines, face); err == nil {
+	if _, err := render(context.Background(), target, lines, face, defaultColors, defaultLineGap); err == nil {
 		t.Fatal("narrow safe area should fail")
 	}
-	if _, err := render(context.Background(), targetFor(0), []textLine{{strings.Repeat("W", 800), 48}}, face); err == nil {
+	if _, err := render(context.Background(), targetFor(0), []textLine{{strings.Repeat("W", 800), 48}}, face, defaultColors, defaultLineGap); err == nil {
 		t.Fatal("overlong line should fail at the minimum size")
+	}
+}
+
+func TestLineGap(t *testing.T) {
+	face := loadTestFont(t, "Bold.ttf")
+	target := targetFor(0)
+	lines := []textLine{{"April 2", 50}, {"Thursday", 50}, {"2026", 50}}
+	for count := 1; count <= len(lines); count++ {
+		var heights []int
+		for _, gap := range []int{12, 24} {
+			img, err := render(t.Context(), target, lines[:count], face, defaultColors, gap)
+			if err != nil {
+				t.Fatal(err)
+			}
+			heights = append(heights, inkBounds(t, img).Dy())
+		}
+		if diff := heights[1] - heights[0]; diff != 12*(count-1) {
+			t.Errorf("%d lines grew by %d px", count, diff)
+		}
+	}
+	if _, err := render(t.Context(), target, lines, face, defaultColors, int(^uint(0)>>1)); err == nil {
+		t.Fatal("accepted a line gap larger than the canvas")
 	}
 }
 

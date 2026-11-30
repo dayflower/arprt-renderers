@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -15,8 +16,9 @@ import (
 )
 
 type renderContext struct {
-	Version string `json:"version"`
-	Target  struct {
+	Version       string          `json:"version"`
+	RendererState json.RawMessage `json:"rendererState"`
+	Target        struct {
 		Width          int             `json:"width"`
 		Height         int             `json:"height"`
 		Palette        string          `json:"palette"`
@@ -107,25 +109,86 @@ func outputPNG(src image.Image, rotation int) ([]byte, error) {
 	}
 	return b.Bytes(), nil
 }
-func writeOutput(ctx context.Context, path string, data []byte) error {
+func stageOutput(path string, data []byte) (string, error) {
 	f, err := os.CreateTemp(filepath.Dir(path), ".today-*.tmp")
 	if err != nil {
-		return err
+		return "", err
 	}
-	defer os.Remove(f.Name())
+	ready := false
+	defer func() {
+		if !ready {
+			f.Close()
+			os.Remove(f.Name())
+		}
+	}()
 	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
+		return "", err
 	}
 	if err := f.Chmod(0o644); err != nil {
-		f.Close()
-		return err
+		return "", err
 	}
 	if err := f.Close(); err != nil {
-		return err
+		return "", err
+	}
+	ready = true
+	return f.Name(), nil
+}
+
+func resolveResultPath(output, result string, inputPaths ...string) (string, error) {
+	if result == "" {
+		result = filepath.Join(filepath.Dir(output), "result.json")
+	}
+	result, err := filepath.Abs(result)
+	if err != nil {
+		return "", err
+	}
+	output, err = filepath.Abs(output)
+	if err != nil {
+		return "", err
+	}
+	if filepath.Dir(result) != filepath.Dir(output) || result == output {
+		return "", errors.New("result must be a separate file beside the output PNG")
+	}
+	for _, input := range inputPaths {
+		if input == "" {
+			continue
+		}
+		absolute, err := filepath.Abs(input)
+		if err != nil {
+			return "", err
+		}
+		if result == absolute {
+			return "", errors.New("result must not replace an input file")
+		}
+	}
+	return result, nil
+}
+
+func writeOutputs(ctx context.Context, output string, png []byte, resultPath string, result []byte) error {
+	imageTemp, err := stageOutput(output, png)
+	if err != nil {
+		return fmt.Errorf("cannot stage output PNG: %w", err)
+	}
+	defer os.Remove(imageTemp)
+	var resultTemp string
+	if result != nil {
+		resultTemp, err = stageOutput(resultPath, result)
+		if err != nil {
+			return fmt.Errorf("cannot stage result: %w", err)
+		}
+		defer os.Remove(resultTemp)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), path)
+	// Replace the PNG last. ARPRT collects both files only after Job success.
+	if resultTemp != "" {
+		if err := os.Rename(resultTemp, resultPath); err != nil {
+			return fmt.Errorf("cannot replace result: %w", err)
+		}
+	}
+	if err := os.Rename(imageTemp, output); err != nil {
+		return fmt.Errorf("cannot replace output PNG: %w", err)
+	}
+	return nil
 }

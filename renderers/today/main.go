@@ -29,6 +29,7 @@ func run(ctx context.Context, args []string, stderr io.Writer, now func() time.T
 	})
 	contextPath := flags.String("context", "/arprt/context.json", "Render Context v1 JSON")
 	output := flags.String("output", "/arprt/output.png", "Output PNG path")
+	resultPath := flags.String("result", "", "Renderer State result path (defaults to result.json beside the output PNG)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -60,6 +61,16 @@ func run(ctx context.Context, args []string, stderr io.Writer, now func() time.T
 	if err != nil {
 		return err
 	}
+	colors, result, err := cfg.selectColors(instant, target.RendererState)
+	if err != nil {
+		return err
+	}
+	if result != nil {
+		*resultPath, err = resolveResultPath(*output, *resultPath, *contextPath, configPath)
+		if err != nil {
+			return err
+		}
+	}
 	data, err = assets.ReadFile("assets/" + cfg.font.filename())
 	if err != nil {
 		return fmt.Errorf("cannot load embedded font: %w", err)
@@ -68,7 +79,7 @@ func run(ctx context.Context, args []string, stderr io.Writer, now func() time.T
 	if err != nil {
 		return fmt.Errorf("cannot parse embedded font: %w", err)
 	}
-	img, err := render(ctx, target, lines, typeface)
+	img, err := render(ctx, target, lines, typeface, colors, cfg.lineGap)
 	if err != nil {
 		return err
 	}
@@ -76,10 +87,7 @@ func run(ctx context.Context, args []string, stderr io.Writer, now func() time.T
 	if err != nil {
 		return fmt.Errorf("cannot encode PNG: %w", err)
 	}
-	if err := writeOutput(ctx, *output, data); err != nil {
-		return fmt.Errorf("cannot replace output: %w", err)
-	}
-	return nil
+	return writeOutputs(ctx, *output, data, *resultPath, result)
 }
 
 func main() {

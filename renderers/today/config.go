@@ -89,9 +89,12 @@ type lineConfig struct {
 }
 
 type config struct {
-	zone  *time.Location
-	font  fontConfig
-	lines []compiledLine
+	zone      *time.Location
+	font      fontConfig
+	lines     []compiledLine
+	colors    []colorPair
+	selection colorSelection
+	lineGap   int
 }
 
 type compiledLine struct {
@@ -148,6 +151,8 @@ func parseConfig(data []byte) (config, error) {
 	var version int
 	zone, tag := "Asia/Tokyo", "en"
 	cfg.font = fontConfig{700, "normal"}
+	cfg.selection = colorSelection{strategy: "cycle", interval: "day"}
+	cfg.lineGap = defaultLineGap
 	var lines []lineConfig
 	if data != nil {
 		if !utf8.Valid(data) {
@@ -161,6 +166,17 @@ func parseConfig(data []byte) (config, error) {
 				return json.Unmarshal(raw, &zone)
 			case "locale":
 				return json.Unmarshal(raw, &tag)
+			case "lineGap":
+				if json.Unmarshal(raw, &cfg.lineGap) != nil || cfg.lineGap < 0 {
+					return errors.New("lineGap must be a nonnegative integer")
+				}
+				return nil
+			case "colors":
+				var err error
+				cfg.colors, err = parseColors(raw)
+				return err
+			case "colorSelection":
+				return cfg.selection.parse(raw)
 			case "font":
 				return decodeObject(raw, func(name string, raw json.RawMessage) error {
 					switch name {
@@ -208,6 +224,9 @@ func parseConfig(data []byte) (config, error) {
 		if version != 1 {
 			return cfg, errors.New("configuration version must be 1")
 		}
+	}
+	if cfg.colors == nil {
+		cfg.colors = []colorPair{defaultColors}
 	}
 	if zone == "" || zone == "Local" {
 		return cfg, errors.New("timezone must be an IANA name or UTC")
