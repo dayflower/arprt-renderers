@@ -2,9 +2,9 @@
 
 Each renderer has an independent VERSION, image and release. Use the common
 operator tool below to coordinate releases; renderer-owned Actions still perform
-verification and publication. Current versions, immutable references and actual
-acceptance evidence belong in each renderer's README, VALIDATION.md and GitHub
-Release, rather than in this procedure.
+verification and publication. GitHub Releases record published versions, immutable
+image references and the corresponding Screen assets. Each renderer records
+acceptance evidence in its `VALIDATION.md`.
 
 | Renderer argument | Directory | Annotated tag | Release workflow | GHCR image |
 | --- | --- | --- | --- | --- |
@@ -117,15 +117,12 @@ The renderer's release workflow checks VERSION, annotated tag, exact checkout
 and main ancestry. It calls only that renderer's verification workflow, builds
 and tests native amd64/arm64 images, and exports those exact image archives.
 Publication loads the tested archives without rebuilding, verifies platform and
-OCI labels, rejects existing version/platform tags and Releases, publishes the
-two platform tags and a multi-platform version index, and creates a GitHub
-Release with `<renderer>-index.json`. It does not publish `latest`.
-
-Prometheus validates its Screen template before publishing images. It renders
-`screen.yaml` from the tagged template using the published multi-platform index
-digest and attaches it alongside `prometheus-index.json` when creating the
-Release. Users download the asset and replace the synthetic hosts and credentials
-before applying it.
+OCI labels, rejects existing version/platform tags and Releases, and checks the
+tagged Screen templates before pushing images. It publishes two platform tags
+and a multi-platform version index. The workflow uses that index digest to
+generate `screen.yaml` and any `screen-*.yaml` variants from the tagged templates.
+It creates the GitHub Release with the generated Screen assets and
+`<renderer>-index.json`. It does not publish `latest`.
 
 ## Observe or resume
 
@@ -177,13 +174,16 @@ the recorded digest and manually finish that Release without rebuilding or
 repushing images. The coordinator reports failure/inconsistency; it does not
 attempt this repair.
 
-For Prometheus, use the tagged source and the verified index JSON at
-`dist/prometheus-index.json`. Set `IMAGE` to
-`ghcr.io/dayflower/arprt-renderer-prometheus`, `RELEASE_VERSION` to the version
-without the `v` prefix, and `SOURCE_REVISION` to the tagged commit SHA. From the
-repository root, run `python3 renderers/prometheus/release-notes.py` to recreate
-`dist/prometheus-release.md` and `dist/screen.yaml`. Use the generated notes and
-include both `prometheus-index.json` and `screen.yaml` when completing the Release.
+Recover the generated files from the workflow's distribution artifact if
+available. To regenerate them, use a clean checkout of the tagged source and
+put the verified index at `dist/<renderer>-index.json`. Set `IMAGE` to the
+renderer's GHCR repository, `RELEASE_VERSION` to the version without the `v`
+prefix, and `SOURCE_REVISION` to the tagged commit SHA. From the checkout root,
+run `python3 renderers/<renderer>/release-notes.py` and
+`python3 tools/release_screens.py renderers/<renderer>`. Use the generated notes,
+index JSON and all YAML files in `dist/screens/` when completing the Release.
+For older tags, follow the asset list and generation commands in the tagged
+workflow.
 
 The workflow serializes renderer releases, but external pushes are outside that
 serialization. GHCR tags are not inherently immutable: limit package write
@@ -203,11 +203,10 @@ These tasks remain manual; the coordinator does not perform or claim them:
 3. Record prepublication CI, anonymous pulls, postpublication execution and
    browser/cluster/physical acceptance separately. If release immutability
    prevents adding assets, record later evidence in editable notes/documents.
-4. After verifying availability, update release and validation records as
-   appropriate. For renderers that track the published version or example digest
-   in the repository, update those references too. Prometheus keeps its published
-   version and Screen digest in the Release and records verification in
-   [VALIDATION.md](../renderers/prometheus/VALIDATION.md). Keep examples synthetic.
+4. Verify that every downloaded Screen asset pins the immutable reference in the
+   Release notes and that all template variants are present. Record verification
+   in the renderer's `VALIDATION.md`. Routine releases require no README or
+   tracked Screen template changes. Keep examples synthetic.
 
 For example, after creating an empty Docker config directory:
 

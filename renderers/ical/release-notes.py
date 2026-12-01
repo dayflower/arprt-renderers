@@ -24,6 +24,8 @@ Path("dist/ical-release.md").write_text(
     "ARPRT is not affiliated with or endorsed by TRMNL.\n\n"
     f"- Image: `{image}:{version}`\n"
     f"- Immutable reference: `{image}@{digest}`\n"
+    "- Screen examples: download the matching YAML asset and review its settings "
+    "before applying it.\n"
     f"- Source revision: `{revision}`\n"
     "- Render Context: v1; file-input contract reviewed at ARPRT bcdeda4fcc4e718704976c25bfe9044181303f05.\n"
     "- Native linux/amd64 and linux/arm64: container build, offline unit tests "

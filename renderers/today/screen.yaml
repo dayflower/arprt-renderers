@@ -1,4 +1,4 @@
-# Synthetic example using the verified Today 0.1.0 image index.
+# Synthetic example. Review the settings before applying.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -28,7 +28,7 @@ spec:
           configMap:
             name: today-config-v1
       renderer:
-        image: ghcr.io/dayflower/arprt-renderer-today@sha256:fa7625e623bdc42b14b777e5cceccfe8a06d0199a403847578b89c53e912245c
+        image: __ARPRT_RENDERER_IMAGE__
         args:
           - --config
           - /etc/today/config.json

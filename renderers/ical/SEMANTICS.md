@@ -186,3 +186,78 @@ It does not establish native arm64 execution, a full RFC certification, browser
 layout, live subscription compatibility, Kubernetes mounts/collection or physical
 display readability. Those require separate evidence; this directory provides
 no production renderer image or release acceptance claim.
+
+## Safe area
+
+This renderer supports the optional `renderTarget.safeAreaInsets` extension from
+[ARPRT v0.8.0](https://github.com/dayflower/arprt/blob/v0.8.0/notes/PROTOCOL.md#safe-area)
+while retaining Render Context v1. Omitted objects/edges mean zero. Insets must
+be integers from 0 through 4095 and leave positive logical width and height;
+invalid values fail before acquisition/capture. Existing unknown Context fields
+remain ignored.
+
+Insets follow the upright logical viewing orientation, including 90/270-degree
+targets; they are not rotated a second time. Capture still uses the full logical
+viewport and the PNG remains physical 800 × 480. Existing design padding stays
+inside the safe area, and omitted/zero insets preserve the previous layout.
+Safe area does not reserve space for controller overlays.
+
+Both month and agenda views use the inset rectangle. Existing event fitting
+removes rows that do not fit and updates omission counts without changing the
+underlying calendar model. Browser readiness rejects layouts where required
+headers or date rows no longer fit.
+
+## Display behavior
+
+`month` shows a complete 4–6 week month grid, including neighboring days and
+Sunday/Monday week starts. The interface uses English dates, weekdays and labels;
+source names, custom titles, holiday names and event text retain their language.
+Defaults are `Calendar` for the page title and `Untitled` for a missing summary.
+Japanese fonts are still required on webcappi for Japanese calendar content.
+
+The layout favors e-paper readability over the number of visible appointments.
+Month event text is 18px; agenda event text is 22px,
+and supplementary text is at least 16px. Text does not shrink to fit. Month
+prioritizes the event title, followed by the start time when space permits;
+agenda shows a large title and separate time metadata. Overflow uses
+ellipsis and explicit hidden-event counts. Very dense or holiday-filled month
+cells may show only the date, holiday and hidden-event count; agenda provides
+more space for appointment details.
+
+All styling uses black and white. Today has white digits on black, holidays
+have a double underline, and weekend weekday headings are reversed with
+underlined weekend dates. Neighboring-month dates use a dotted frame and italic
+digits. These distinctions survive monochrome output without relying on hue.
+
+`agenda` always shows Today and Tomorrow without enclosing boxes, including
+empty days. Holidays appear below each date heading with a double-underlined
+date; multiple holidays use the first name followed by `+N`. It does not display
+`Now`, `No events`,
+source numbers/names, a source legend or an explanatory footer. Month also omits
+both legends. Large typography and monochrome calendar distinctions remain.
+
+In landscape, Today/Tomorrow stack in the left column and Upcoming occupies
+the right column. Portrait keeps the vertical flow. Today/Tomorrow retain their
+column even when both days are empty.
+
+The remaining five days form one chronological `Upcoming` list. Each row
+carries its own date, title and time. Dates without appointments or holidays
+create no row. A holiday without appointments creates a compact row containing
+only its double-underlined date and holiday name. Holidays on dates with
+appointments remain attached to the time metadata, avoiding duplicate rows.
+Multiple holidays use the first name followed by `+N`. Day-spanning appointments
+retain their daily continuation arrows. Only today's finished timed events
+are removed by normalization, as before.
+
+Browser measurement removes complete overflowing rows and displays exact
+`+N` counts in month headers, `+N more` in Today/Tomorrow headers, and a combined
+`+N more` count in the Upcoming heading. Month candidates remain bounded to
+eight per day. Agenda retains sixteen candidates per day and at most thirty-two
+combined Upcoming candidates, including holiday-only rows. Candidate selection
+and browser fitting omit holiday-only rows before appointments, starting with
+the latest holiday; remaining rows stay chronological. Each omitted holiday-only
+row counts as one item in `+N more`, regardless of the number of holiday names.
+All additional appointments count toward omission. Dense earlier dates may use
+the remaining list space, with later appointments included in the overall omitted
+count. Today/Tomorrow holiday headings remain visible independently of event
+fitting. This replaces the initial fixed slots for all seven days. The complete normalization model remains unchanged.

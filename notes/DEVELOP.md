@@ -103,9 +103,10 @@ changing the root Makefile.
 
 Keep the root [README](../README.md) as a project introduction and renderer
 index. Update it when adding or removing a renderer, or changing its type (Job or
-HTTP), purpose or external service requirements. Keep version, image and
-validation details in the renderer documents; routine releases do not require a
-root README update.
+HTTP), purpose or external service requirements. Keep each renderer README
+focused on prerequisites, installation and common settings. Link to the full
+configuration reference, development guide and validation record. Record published
+versions and image digests in GitHub Releases.
 
 ARPRT creates Jobs from an `ArprtScreen`, so Job renderers need no Helm chart.
 If an HTTP renderer is added, install its Deployment/Service/configuration chart
@@ -126,6 +127,12 @@ all-repository setup/check targets from a renderer release. Give the renderer
 its own `<name>/v*` tag filter, `ghcr.io/dayflower/arprt-renderer-<name>` image,
 release guard and concurrency group. Changes to one renderer must not require
 releasing another or changing the controller's version.
+Keep synthetic Screen templates at `renderers/<name>/screen.yaml` and optional
+`screen-*.yaml` variants beside it. Put `__ARPRT_RENDERER_IMAGE__` in each
+template's renderer `image:` field. Use `tools/release_screens.py` to validate
+templates before pushing images and to pin them to the published index digest
+before creating the Release. The repository-wide `tools-check` exercises the
+templates offline.
 Run shared lint checks on every PR; do not add a common SDK or release framework
 until multiple implementations need one. See [repository policy](../AGENTS.md) for
 language, Git operations and commit attribution.
@@ -135,7 +142,8 @@ language, Git operations and commit attribution.
 RSS is an independent Go module under `renderers/rss/`. Root `setup` and `check`
 already discover it through its Makefile. Its pinned modules provide HTML/XML
 charset handling and image decoding/resampling; dependencies and their licenses
-are recorded in its README and third-party notices. Picsum uses no RSS modules.
+are recorded in its [development guide](../renderers/rss/DEVELOP.md) and
+third-party notices. Picsum uses no RSS modules.
 
 ```sh
 make lint format-check RUFF_PATHS=renderers/rss

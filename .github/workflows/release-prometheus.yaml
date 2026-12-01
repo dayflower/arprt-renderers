@@ -68,8 +68,8 @@ jobs:
           password: ${{ github.token }}
       - name: Refuse existing version and platform tags or release
         run: python3 renderers/prometheus/release.py unused "$GITHUB_REPOSITORY" "$RELEASE_TAG"
-      - name: Verify the Screen template before publishing
-        run: python3 renderers/prometheus/release-notes.py --check-template
+      - name: Verify the Screen templates before publishing
+        run: python3 tools/release_screens.py renderers/prometheus --check-template
       - name: Publish the tested platform images and multi-platform index
         env:
           IMAGE_ARCHIVES: ${{ runner.temp }}/prometheus-images
@@ -91,8 +91,9 @@ jobs:
       - name: Record the release and digest
         run: |
           python3 renderers/prometheus/release-notes.py
+          python3 tools/release_screens.py renderers/prometheus
           gh release create "$RELEASE_TAG" --verify-tag --latest=false --title "Prometheus $RELEASE_VERSION" \
-            --notes-file dist/prometheus-release.md dist/prometheus-index.json dist/screen.yaml
+            --notes-file dist/prometheus-release.md dist/prometheus-index.json dist/screens/*.yaml
           cat dist/prometheus-release.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

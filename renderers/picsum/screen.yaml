@@ -17,8 +17,7 @@ spec:
   source:
     job:
       renderer:
-        # Pin the verified public Picsum 0.2.2 multi-platform image.
-        image: ghcr.io/dayflower/arprt-renderer-picsum@sha256:2fed45dad62da82caa58f85c1fe874c1f09b2af0afec653e1e2076ab3265ee1d
+        image: __ARPRT_RENDERER_IMAGE__
         # Set to ["--palette", "bw"] for black-and-white photo output.
         args: ["--palette", "gray4"]
         resources:

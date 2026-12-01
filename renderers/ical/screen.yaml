@@ -1,4 +1,4 @@
-# Synthetic inputs only. The image pins the public iCalendar 0.3.0 index.
+# Synthetic example. Review the settings before applying.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -87,7 +87,7 @@ spec:
           secret:
             secretName: ical-capture-v1
       renderer:
-        image: ghcr.io/dayflower/arprt-renderer-ical@sha256:1e907ae5e7d54fc599947860f25ac0612c48aaac006af814cd069e4482822b6f
+        image: __ARPRT_RENDERER_IMAGE__
         args:
           - --config
           - /etc/ical-config/config.json
