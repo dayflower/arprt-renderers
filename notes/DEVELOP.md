@@ -266,9 +266,10 @@ make -C renderers/prometheus image
 make -C renderers/prometheus container-check
 ```
 
-Its README defines the complete version-1 configuration, calendar/freshness
-restrictions, deterministic request identity, snapshot format, accepted API
-results, model semantics and resource budgets. Loopback tests cover authentication,
+The [configuration reference](../renderers/prometheus/CONFIGURATION.md) defines
+the version-1 settings, calendar and freshness rules, snapshot format, accepted API
+results and resource budgets. The [renderer development guide](../renderers/prometheus/DEVELOP.md)
+covers deterministic request identity and model semantics. Loopback tests cover authentication,
 retry/cancellation, concurrency, decompression and cumulative limits; the same
 response parser feeds HTTP and snapshot models. Optional independent schema and
 Chromium geometry checks have separate dependencies and are excluded from
@@ -276,7 +277,8 @@ ordinary offline tests. The validation record distinguishes the minimal geometry
 HTML capture checks, visual inspection and restricted CLI harness evidence.
 `make -C renderers/prometheus build` creates the static CLI. `image` builds the
 production image; `container-check` runs a separate static test executable against
-that exact image under the Job security restrictions. See the renderer README
+that exact image under the Job security restrictions. See the
+[renderer examples and browser checks](../renderers/prometheus/DEVELOP.md#synthetic-energy-examples-and-browser-checks)
 for synthetic energy snapshots and opt-in completed-HTML browser checks.
 
 ## Countdown development

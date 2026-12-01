@@ -203,10 +203,11 @@ These tasks remain manual; the coordinator does not perform or claim them:
 3. Record prepublication CI, anonymous pulls, postpublication execution and
    browser/cluster/physical acceptance separately. If release immutability
    prevents adding assets, record later evidence in editable notes/documents.
-4. Update the renderer README, validation record, GitHub Release notes and Screen
-   digest pins only after availability has been verified. Prometheus gets its
-   Screen digest from the Release asset, so its tracked template needs no digest
-   update. Keep examples synthetic.
+4. After verifying availability, update release and validation records as
+   appropriate. For renderers that track the published version or example digest
+   in the repository, update those references too. Prometheus keeps its published
+   version and Screen digest in the Release and records verification in
+   [VALIDATION.md](../renderers/prometheus/VALIDATION.md). Keep examples synthetic.
 
 For example, after creating an empty Docker config directory:
 
