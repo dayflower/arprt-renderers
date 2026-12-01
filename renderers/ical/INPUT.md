@@ -144,3 +144,16 @@ classes, validated source IDs and HTTP status. Unknown recurrence/date semantics
 use `unsupported_semantics`; validation failures use `invalid_calendar` and
 explicit budget failures use `resource_limit`. All are fatal; an empty valid
 calendar succeeds. Parser recovery is never accepted as complete success.
+
+## Kubernetes configuration
+
+Use the digest-pinned Screen from the selected release. It includes a synthetic
+ConfigMap, URL Secret, Basic and Bearer credentials, and a separate capture token.
+Replace the placeholders, then create the resources in the controller namespace.
+
+Input directories must be disjoint from each other and the Context/output
+mounts. Default permissions must allow UID/GID/fsGroup 1000 to read every file.
+Use versioned objects and update Screen references for consistent multi-file
+changes. Secret content changes alone do not trigger an immediate render; a
+newly created Job reads current mounted contents. See the validation record for
+actual cluster mount/update acceptance; content updates do not establish an atomic snapshot across multiple files.

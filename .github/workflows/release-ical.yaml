@@ -68,6 +68,8 @@ jobs:
           password: ${{ github.token }}
       - name: Refuse existing version and platform tags or release
         run: python3 renderers/ical/release.py unused "$GITHUB_REPOSITORY" "$RELEASE_TAG"
+      - name: Verify the Screen templates before publishing
+        run: python3 tools/release_screens.py renderers/ical --check-template
       - name: Publish the tested platform images and multi-platform index
         env:
           IMAGE_ARCHIVES: ${{ runner.temp }}/ical-images
@@ -89,8 +91,9 @@ jobs:
       - name: Record the release and digest
         run: |
           python3 renderers/ical/release-notes.py
+          python3 tools/release_screens.py renderers/ical
           gh release create "$RELEASE_TAG" --verify-tag --latest=false --title "iCalendar $RELEASE_VERSION" \
-            --notes-file dist/ical-release.md dist/ical-index.json
+            --notes-file dist/ical-release.md dist/ical-index.json dist/screens/*.yaml
           cat dist/ical-release.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

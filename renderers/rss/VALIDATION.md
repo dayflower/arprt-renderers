@@ -109,10 +109,9 @@ Release metadata records the multi-platform digest and source revision.
 Before publishing, require successful native amd64 and arm64 verification of
 the intended source revision and confirm repository/package permissions. Check
 the actual messages of every commit created or updated for publication and
-preserve the required Codex co-author trailer. After publication, verify anonymous
-pulls for both platforms and the immutable reference, then update the README
-status and pin the verified multi-platform digest in `screen.yaml` as described
-in [the release procedure](../../notes/RELEASE.md#publishing-rss).
+preserve the required Codex co-author trailer. For current publication checks,
+including anonymous pulls and verification of the Screen asset, use the
+[release procedure](../../notes/RELEASE.md#manual-postpublication-work).
 
 Native arm64 execution and GitHub Actions execution were not performed in this
 local acceptance run. No release tag was created, and no RSS image or release

@@ -68,6 +68,8 @@ jobs:
           password: ${{ github.token }}
       - name: Refuse existing version and platform tags or release
         run: python3 renderers/picsum/release.py unused "$GITHUB_REPOSITORY" "$RELEASE_TAG"
+      - name: Verify the Screen templates before publishing
+        run: python3 tools/release_screens.py renderers/picsum --check-template
       - name: Publish the tested platform images and multi-platform index
         env:
           IMAGE_ARCHIVES: ${{ runner.temp }}/picsum-images
@@ -89,8 +91,9 @@ jobs:
       - name: Record the release and digest
         run: |
           python3 renderers/picsum/release-notes.py
+          python3 tools/release_screens.py renderers/picsum
           gh release create "$RELEASE_TAG" --verify-tag --latest=false --title "Picsum $RELEASE_VERSION" \
-            --notes-file dist/picsum-release.md dist/picsum-index.json
+            --notes-file dist/picsum-release.md dist/picsum-index.json dist/screens/*.yaml
           cat dist/picsum-release.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

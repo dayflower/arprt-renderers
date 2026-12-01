@@ -59,7 +59,7 @@ spec:
             secretName: prometheus-capture-v1
             defaultMode: 0444
       renderer:
-        image: __PROMETHEUS_RELEASE_IMAGE__
+        image: __ARPRT_RENDERER_IMAGE__
         args:
           - --config
           - /etc/prometheus-config/config.json

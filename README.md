@@ -17,8 +17,11 @@ nor these renderers are affiliated with or endorsed by TRMNL.
 | [Swatch](renderers/swatch/README.md) | Job | Display color tiles for palette conversion checks | webcappi for capture |
 | [Today](renderers/today/README.md) | Job | Display the current date in a configured time zone | None |
 
-See each renderer's README for setup, configuration, images, releases and
-validation scope.
+Open a renderer's README for prerequisites, configuration and installation.
+Choose a version from [GitHub Releases](https://github.com/dayflower/arprt-renderers/releases)
+using the renderer's tag prefix. New releases provide digest-pinned Screen YAML
+in their assets. For an older release, follow the tagged-example instructions
+in the renderer's README.
 
 ## Development and releases
 

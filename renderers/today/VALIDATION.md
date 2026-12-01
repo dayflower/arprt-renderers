@@ -59,7 +59,7 @@ the tested images without rebuilding.
 Anonymous pulls of `ghcr.io/dayflower/arprt-renderer-today:0.1.0` and the index
 digest below passed for both platforms with a fresh Docker configuration.
 The pulled images matched the expected platform and OCI source, version and
-revision labels. The [Screen example](screen.yaml) pins the verified index.
+revision labels. The reference below pins the verified index.
 
 ```text
 ghcr.io/dayflower/arprt-renderer-today@sha256:f0da1ebe05bfff0c2256caf820c91aba9f3003b8f4c3831bdd641ff002fbfd6d
@@ -81,7 +81,7 @@ on Linux amd64 and arm64 under the Job security restrictions.
 Anonymous pulls of `ghcr.io/dayflower/arprt-renderer-today:0.2.0` and the
 index digest below passed on both platforms with a fresh Docker configuration.
 Both images matched the expected platform and OCI source, version and revision
-labels. The [Screen example](screen.yaml) pins the verified index.
+labels. The reference below pins the verified index.
 
 ```text
 ghcr.io/dayflower/arprt-renderer-today@sha256:fa7625e623bdc42b14b777e5cceccfe8a06d0199a403847578b89c53e912245c
@@ -112,7 +112,7 @@ on Linux amd64 and arm64 under the Job security restrictions.
 Anonymous pulls of `ghcr.io/dayflower/arprt-renderer-today:0.1.1` and the
 index digest below passed on both platforms with a fresh Docker configuration.
 Both images matched the expected OCI source, version and revision labels.
-The [Screen example](screen.yaml) pins the verified index.
+The reference below pins the verified index.
 
 ```text
 ghcr.io/dayflower/arprt-renderer-today@sha256:022dae32924ef2d45f43b6393d17f7738e28acc67c341dade9ab57101a38a1a6

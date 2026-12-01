@@ -241,8 +241,8 @@ Provide two Screen examples using the same synthetic configuration:
   `floyd-steinberg` and `bayer`.
 
 Use a long refresh interval (24h), since output only changes with
-configuration or Context. Pin the image by digest once published and use a
-synthetic capture endpoint.
+configuration or Context. Use a synthetic capture endpoint. The release workflow
+pins both Screen assets to the published image digest.
 
 ## Acceptance criteria
 
