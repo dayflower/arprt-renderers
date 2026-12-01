@@ -2,8 +2,8 @@
 
 import json
 import os
-import runpy
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -134,7 +134,7 @@ class ReleaseTests(unittest.TestCase):
             ("repos/example/renderers/releases/tags/prometheus/v0.1.0",),
         )
 
-    def test_release_notes_require_both_platforms_and_valid_digest(self):
+    def test_release_assets_use_the_published_index_and_preserve_screen_settings(self):
         script = Path(__file__).with_name("release-notes.py")
         index = {
             "digest": "sha256:" + "a" * 64,
@@ -144,33 +144,75 @@ class ReleaseTests(unittest.TestCase):
             ],
         }
         environment = {
+            **os.environ,
             "IMAGE": "ghcr.io/example/arprt-renderer-prometheus",
             "RELEASE_VERSION": "0.1.0",
             "SOURCE_REVISION": "b" * 40,
         }
-        with (
-            patch.dict(os.environ, environment),
-            patch.object(Path, "read_text", return_value=json.dumps(index)),
-            patch.object(Path, "write_text") as write,
-        ):
-            runpy.run_path(str(script))
-        notes = write.call_args.args[0]
-        self.assertIn(environment["IMAGE"] + "@" + index["digest"], notes)
-        self.assertIn(environment["SOURCE_REVISION"], notes)
-        self.assertIn("No live Prometheus requests, webcappi browser", notes)
-        for invalid in (
-            dict(index, digest="invalid"),
-            dict(index, manifests=index["manifests"][:1]),
-            dict(index, manifests=[index["manifests"][0]] * 2),
-        ):
-            with (
-                self.subTest(index=invalid),
-                patch.object(Path, "read_text", return_value=json.dumps(invalid)),
-                patch.object(Path, "write_text") as write,
-                self.assertRaises(ValueError),
+        with tempfile.TemporaryDirectory() as directory:
+            dist = Path(directory) / "dist"
+            dist.mkdir()
+            index_file = dist / "prometheus-index.json"
+            notes_file = dist / "prometheus-release.md"
+            screen_file = dist / "screen.yaml"
+            for invalid in (
+                dict(index, digest="invalid"),
+                dict(index, manifests=index["manifests"][:1]),
+                dict(index, manifests=[index["manifests"][0]] * 2),
             ):
-                runpy.run_path(str(script))
-            write.assert_not_called()
+                with self.subTest(index=invalid):
+                    index_file.write_text(json.dumps(invalid))
+                    result = subprocess.run(
+                        [sys.executable, script],
+                        cwd=directory,
+                        env=environment,
+                        capture_output=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(notes_file.exists())
+                    self.assertFalse(screen_file.exists())
+
+            index_file.write_text(json.dumps(index))
+            subprocess.run(
+                [sys.executable, script], cwd=directory, env=environment, check=True
+            )
+            reference = environment["IMAGE"] + "@" + index["digest"]
+            notes = notes_file.read_text()
+            self.assertIn(f"`{reference}`", notes)
+            self.assertIn(environment["SOURCE_REVISION"], notes)
+            self.assertIn("download `screen.yaml`", notes)
+            self.assertIn("No live Prometheus requests, webcappi browser", notes)
+            template = script.with_name("screen.yaml").read_text()
+            screen = screen_file.read_text()
+            self.assertIn(f"        image: {reference}\n", screen)
+            self.assertEqual(
+                screen.replace(reference, "__PROMETHEUS_RELEASE_IMAGE__"), template
+            )
+
+    def test_template_check_rejects_invalid_placeholders(self):
+        source = Path(__file__).with_name("release-notes.py")
+        image = "__PROMETHEUS_RELEASE_IMAGE__"
+        template = source.with_name("screen.yaml").read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / source.name
+            script.write_text(source.read_text())
+            screen = script.with_name("screen.yaml")
+            command = [sys.executable, script, "--check-template"]
+            screen.write_text(template)
+            subprocess.run(command, cwd=directory, check=True)
+            self.assertFalse((Path(directory) / "dist").exists())
+            for invalid in (
+                template.replace(image, "example:latest"),
+                template + f"# {image}\n",
+                template.replace(f"        image: {image}", f"        other: {image}"),
+            ):
+                with self.subTest(template=invalid):
+                    screen.write_text(invalid)
+                    result = subprocess.run(command, cwd=directory, capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(
+                        b"expected exactly one image placeholder", result.stderr
+                    )
 
 
 if __name__ == "__main__":

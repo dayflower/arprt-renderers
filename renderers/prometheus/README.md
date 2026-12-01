@@ -574,10 +574,12 @@ changelog. See
 
 ## Kubernetes configuration and updates
 
-[screen.yaml](screen.yaml) contains synthetic ConfigMap, separate Prometheus and
-capture Secrets, and an ArprtScreen. It pins the verified public 0.4.1 index
-digest above. Both platform images were pulled anonymously before updating the
-example; publication does not apply these resources or modify device assignments.
+[screen.yaml](screen.yaml) is a template with a synthetic ConfigMap, separate
+Prometheus and capture Secrets, and an ArprtScreen. For a release that includes
+a `screen.yaml` asset, download that asset to get the Screen pinned to its
+multi-platform index digest. For older releases, use the example from the
+matching source tag and the immutable image reference in its release notes.
+Replace the synthetic hosts and credentials before applying either example.
 
 Create inputs in the controller namespace. The example mounts whole directories
 read-only and uses mode 0444 so the Job's UID/GID 1000 can read projected files;
