@@ -30,8 +30,6 @@ spec:
         args:
           - --config
           - /etc/swatch/config.json
-          - --webcappi-url
-          - https://webcappi.example.com
         volumeMounts:
           - {name: config, mountPath: /etc/swatch, readOnly: true}
         resources:

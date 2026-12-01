@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Render Swatch PNGs directly with a bundled font. The Job needs no capture
+  service, credentials or network access.
+- Support existing Screen arguments during migration and remove capture
+  settings from both example Screens.
+- Use the new rasterization for tile edges and text, which can change the
+  resulting dither pattern across renderer versions.
+
 ## 0.1.0 (2026-11-24)
 
 - Add a standalone Swatch Job renderer that displays solid color tiles labeled

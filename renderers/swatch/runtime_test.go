@@ -3,41 +3,16 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"fmt"
-	"hash/crc32"
 	"image"
 	"image/color"
 	"image/png"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
-	"time"
 )
 
-func pngBytes(t *testing.T, w, h int) []byte {
-	t.Helper()
-	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			img.SetNRGBA(x, y, color.NRGBA{255, 255, 255, 255})
-		}
-	}
-	img.SetNRGBA(0, 0, color.NRGBA{255, 0, 0, 255})
-	img.SetNRGBA(w-1, 0, color.NRGBA{0, 255, 0, 255})
-	img.SetNRGBA(0, h-1, color.NRGBA{0, 0, 255, 255})
-	img.SetNRGBA(w-1, h-1, color.NRGBA{0, 0, 0, 0})
-	var b bytes.Buffer
-	if err := png.Encode(&b, img); err != nil {
-		t.Fatal(err)
-	}
-	return b.Bytes()
-}
 func contextBytes(rotation int, palette string) []byte {
 	return []byte(fmt.Sprintf(`{"version":"v1","renderTarget":{"width":800,"height":480,"palette":%q,"rotation":%d},"device":{"name":"synthetic-display"},"unknown":true}`, palette, rotation))
 }
@@ -93,129 +68,22 @@ func assertRotated(t *testing.T, data []byte, r int) {
 		t.Fatal("output is not 8-bit RGB PNG")
 	}
 }
-func TestPNGValidationAndRotation(t *testing.T) {
+func TestOutputRotation(t *testing.T) {
 	for _, r := range []int{0, 90, 180, 270} {
-		c, _ := parseContext(contextBytes(r, "gray4"))
+		c := mustContext(t, r, "gray4")
 		w, h := c.logicalSize()
-		img, err := decodePNG(pngBytes(t, w, h), w, h)
-		if err != nil {
-			t.Fatal(err)
-		}
+		img := image.NewRGBA(image.Rect(0, 0, w, h))
+		img.SetRGBA(0, 0, color.RGBA{255, 0, 0, 255})
+		img.SetRGBA(w-1, 0, color.RGBA{0, 255, 0, 255})
+		img.SetRGBA(0, h-1, color.RGBA{0, 0, 255, 255})
 		out, err := outputPNG(img, r)
 		if err != nil {
 			t.Fatal(err)
 		}
 		assertRotated(t, out, r)
 	}
-	valid := pngBytes(t, 800, 480)
-	badCRC := bytes.Clone(valid)
-	badCRC[29] ^= 1
-	for name, b := range map[string][]byte{"json": []byte(`{"error":"failed"}`), "truncated": valid[:len(valid)-2], "trailing": append(bytes.Clone(valid), 'x'), "crc": badCRC, "wrong-size": pngBytes(t, 480, 800)} {
-		t.Run(name, func(t *testing.T) {
-			if _, err := decodePNG(b, 800, 480); err == nil {
-				t.Fatal("accepted bad PNG")
-			}
-		})
-	}
-	// Animated input must not silently become a valid capture response.
-	var chunk bytes.Buffer
-	_ = binary.Write(&chunk, binary.BigEndian, uint32(8))
-	chunk.WriteString("acTL")
-	chunk.Write(make([]byte, 8))
-	_ = binary.Write(&chunk, binary.BigEndian, crc32.ChecksumIEEE(chunk.Bytes()[4:]))
-	animated := append(bytes.Clone(valid[:33]), chunk.Bytes()...)
-	animated = append(animated, valid[33:]...)
-	if _, err := decodePNG(animated, 800, 480); err == nil {
-		t.Fatal("accepted animation")
-	}
 }
-func TestCaptureHTTP(t *testing.T) {
-	success := pngBytes(t, 800, 480)
-	var attempts atomic.Int32
-	var forwarded atomic.Int32
-	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { forwarded.Add(1); w.Write(success) }))
-	defer destination.Close()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		if r.Method != "POST" || string(body) != "<html>合成</html>" || r.Header.Get("Content-Type") != "text/html; charset=utf-8" || r.Header.Get("Authorization") != "Bearer synthetic-token" {
-			t.Error("incorrect capture request")
-		}
-		q := r.URL.Query()
-		if q.Get("width") != "800" || q.Get("height") != "480" || q.Get("html_mode") != "file" || q.Get("ready_selector") != "#swatch-ready" || q.Has("output_width") || q.Has("full_page") || q.Has("profile") {
-			t.Error("incorrect capture query")
-		}
-		w.Header().Set("Content-Type", "image/png")
-		switch r.URL.Path {
-		case "/ok/capture":
-			w.Write(success)
-		case "/retry/capture":
-			if attempts.Add(1) == 1 {
-				w.Header().Set("Retry-After", "0")
-				w.WriteHeader(503)
-			} else {
-				w.Write(success)
-			}
-		case "/retry504/capture":
-			if attempts.Add(1) == 1 {
-				w.Header().Set("Retry-After", "0")
-				w.WriteHeader(504)
-			} else {
-				w.Write(success)
-			}
-		case "/always/capture":
-			attempts.Add(1)
-			w.Header().Set("Retry-After", "0")
-			w.WriteHeader(503)
-		case "/bad/capture":
-			attempts.Add(1)
-			w.WriteHeader(400)
-		case "/redirect/capture":
-			http.Redirect(w, r, destination.URL, 307)
-		case "/json/capture":
-			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"error":"failed"}`))
-		case "/fake/capture":
-			w.Write([]byte(`{"error":"failed"}`))
-		case "/size/capture":
-			w.Write(pngBytes(t, 480, 800))
-		case "/timeout/capture":
-			<-r.Context().Done()
-		default:
-			w.WriteHeader(500)
-		}
-	}))
-	defer server.Close()
-	for _, p := range []string{"/ok", "/retry", "/retry504"} {
-		attempts.Store(0)
-		if _, err := capture(context.Background(), newHTTPClient(), server.URL+p, "synthetic-token", []byte("<html>合成</html>"), 800, 480); err != nil {
-			t.Fatal(err)
-		}
-		if p != "/ok" && attempts.Load() != 2 {
-			t.Fatal("retry count")
-		}
-	}
-	for _, p := range []string{"/always", "/bad", "/redirect", "/json", "/fake", "/size", "/timeout"} {
-		t.Run(p, func(t *testing.T) {
-			attempts.Store(0)
-			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-			defer cancel()
-			if _, err := capture(ctx, newHTTPClient(), server.URL+p, "synthetic-token", []byte("<html>合成</html>"), 800, 480); err == nil {
-				t.Fatal("accepted capture error")
-			}
-			if p == "/always" && attempts.Load() != 2 || p == "/bad" && attempts.Load() != 1 {
-				t.Fatal("incorrect retries")
-			}
-		})
-	}
-	if forwarded.Load() != 0 {
-		t.Fatal("capture followed redirect")
-	}
-	for _, base := range []string{"file:///tmp/a", "https://user:pass@example.com", "https://example.com?x=1", "https://example.com/#fragment"} {
-		if _, err := captureURL(base, 800, 480); err == nil {
-			t.Fatalf("accepted URL %s", base)
-		}
-	}
-}
+
 func TestAtomicWrite(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "out.png")

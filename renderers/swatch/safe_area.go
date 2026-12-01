@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"image"
 )
 
 // Insets are expressed in upright logical pixels, independent of output rotation.
@@ -38,10 +38,11 @@ func (i *safeAreaInsets) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (c renderContext) contentSize() (int, int) {
+func (c renderContext) safeBounds() image.Rectangle {
 	w, h := c.logicalSize()
 	i := c.Target.SafeAreaInsets
-	return w - i.Left - i.Right, h - i.Top - i.Bottom
+	// Preserve inverted bounds so invalid insets are rejected instead of sorted.
+	return image.Rectangle{Min: image.Pt(i.Left, i.Top), Max: image.Pt(w-i.Right, h-i.Bottom)}
 }
 
 func (c renderContext) validateSafeArea() error {
@@ -51,27 +52,8 @@ func (c renderContext) validateSafeArea() error {
 			return errors.New("invalid safe area inset")
 		}
 	}
-	w, h := c.contentSize()
-	if w <= 0 || h <= 0 {
+	if c.safeBounds().Empty() {
 		return errors.New("safe area must have positive dimensions")
 	}
 	return nil
-}
-
-// layoutHTML preserves the full capture viewport and existing design padding.
-// Layout scripts measure this inset body, so fitting uses the same content area.
-func (c renderContext) layoutHTML(body []byte) ([]byte, error) {
-	if err := c.validateSafeArea(); err != nil {
-		return nil, err
-	}
-	i := c.Target.SafeAreaInsets
-	if i != (safeAreaInsets{}) {
-		w, h := c.contentSize()
-		style := fmt.Sprintf("body{position:absolute;left:%dpx;top:%dpx;width:%dpx!important;height:%dpx!important;overflow:hidden}</style>", i.Left, i.Top, w, h)
-		body = bytes.Replace(body, []byte("</style>"), []byte(style), 1)
-	}
-	if len(body) > htmlLimit {
-		return nil, errors.New("HTML exceeds size limit")
-	}
-	return body, nil
 }

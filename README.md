@@ -14,7 +14,7 @@ nor these renderers are affiliated with or endorsed by TRMNL.
 | [Weather](renderers/weather/README.md) | Job | Display current weather and forecasts | Open-Meteo, webcappi for capture |
 | [Prometheus](renderers/prometheus/README.md) | Job | Configurable metric dashboards | Prometheus, webcappi for capture |
 | [Countdown](renderers/countdown/README.md) | Job | Display days until a configured date | webcappi for capture |
-| [Swatch](renderers/swatch/README.md) | Job | Display color tiles for palette conversion checks | webcappi for capture |
+| [Swatch](renderers/swatch/README.md) | Job | Display color tiles for palette conversion checks | None |
 | [Today](renderers/today/README.md) | Job | Display the current date in a configured time zone | None |
 
 Open a renderer's README for prerequisites, configuration and installation.

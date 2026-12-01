@@ -30,8 +30,9 @@ Path("dist/swatch-release.md").write_text(
     "- Render Context: v1; imported from ARPRT v0.2.2.\n"
     "- Native linux/amd64 and linux/arm64: container build, offline unit tests "
     "and CLI checks under Job security restrictions passed before publication.\n"
-    "- No webcappi browser, Kubernetes cluster or physical display acceptance is "
-    "performed by this release workflow.\n\n"
+    "- Swatch renders PNGs locally and needs no runtime network access.\n"
+    "- Kubernetes cluster and physical display acceptance are outside this "
+    "release workflow.\n\n"
     "For the first publication, set the GHCR package visibility to public and "
     "verify anonymous pulls on both platforms before advertising public availability.\n"
 )

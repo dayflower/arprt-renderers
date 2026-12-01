@@ -7,10 +7,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 )
@@ -23,16 +21,14 @@ func run(parent context.Context, args []string, stdout, stderr io.Writer) error 
 	configPath := flags.String("config", "", "Required swatch configuration JSON")
 	contextPath := flags.String("context", "/arprt/context.json", "Render Context v1 JSON")
 	output := flags.String("output", "/arprt/output.png", "Output PNG path")
-	webcappi := flags.String("webcappi-url", "", "Required webcappi base URL")
-	tokenFile := flags.String("webcappi-token-file", "", "Read-only Bearer token file")
+	// Accept existing Screen arguments while operators migrate their manifests.
+	flags.String("webcappi-url", "", "Deprecated and ignored")
+	flags.String("webcappi-token-file", "", "Deprecated and ignored")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || *configPath == "" {
 		return errors.New("config is required; positional arguments are not accepted")
-	}
-	if _, err := captureURL(*webcappi, 800, 480); err != nil {
-		return err
 	}
 	data, err := readFile(*configPath, configLimit)
 	if err != nil {
@@ -50,35 +46,7 @@ func run(parent context.Context, args []string, stdout, stderr io.Writer) error 
 	if err != nil {
 		return err
 	}
-	token := ""
-	if *tokenFile != "" {
-		data, err := readFile(*tokenFile, 8192)
-		if err != nil {
-			return errors.New("cannot read Bearer token file")
-		}
-		token = strings.TrimSpace(string(data))
-		if !validToken(token) {
-			return errors.New("invalid Bearer token file")
-		}
-	}
-	body, err := renderHTML(buildView(cfg, target))
-	if err == nil {
-		body, err = target.layoutHTML(body)
-	}
-	if err != nil {
-		return err
-	}
-	if err := ctx.Err(); err != nil {
-		return errors.New("execution cancelled")
-	}
-	client := newHTTPClient()
-	defer client.CloseIdleConnections()
-	width, height := target.logicalSize()
-	data, err = capture(ctx, client, *webcappi, token, body, width, height)
-	if err != nil {
-		return err
-	}
-	img, err := decodePNG(data, width, height)
+	img, err := render(ctx, buildView(cfg, target), target)
 	if err != nil {
 		return err
 	}
@@ -91,31 +59,6 @@ func run(parent context.Context, args []string, stdout, stderr io.Writer) error 
 	}
 	fmt.Fprintf(stdout, "Rendered swatch: 800x480 RGB, %d bytes\n", len(data))
 	return nil
-}
-
-func validToken(s string) bool {
-	if s == "" || s[0] == '=' {
-		return false
-	}
-	padding := false
-	for _, c := range s {
-		if c == '=' {
-			padding = true
-			continue
-		}
-		if padding || !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("-._~+/", c)) {
-			return false
-		}
-	}
-	return true
-}
-
-func httpURL(s string) string {
-	req, err := http.NewRequest(http.MethodGet, s, nil)
-	if err != nil || req.URL.Hostname() == "" || req.URL.User != nil || (req.URL.Scheme != "http" && req.URL.Scheme != "https") {
-		return ""
-	}
-	return s
 }
 
 func main() {

@@ -4,9 +4,9 @@ Requirements and specification for the Swatch Job renderer.
 ARPRT is an independent, unofficial Kubernetes controller for TRMNL BYOS,
 with no affiliation with or endorsement by TRMNL.
 
-Status: implemented and published as version 0.1.0. Confirmed requirements
-reflect the design discussion; the detailed behavior below defines the initial
-implementation. This document does not extend the ARPRT protocol.
+This specification describes the direct-rendering implementation. Version
+0.1.0 used browser capture to share the rasterization path of the HTML
+renderers. Protocol ownership stays with ARPRT.
 
 ## Confirmed requirements
 
@@ -30,13 +30,13 @@ The renderer is an evaluation tool for operators and developers, not an
 everyday dashboard. Its output is a deterministic function of configuration
 and Render Context.
 
-## Initial scope
+## Rendering scope
 
 One execution reads configuration and Render Context, builds a tile model,
-renders self-contained HTML, captures it through a separately operated
-webcappi, and atomically replaces the output PNG. Browser capture is used,
-rather than drawing pixels directly, so that tiles and overlaid text pass
-through the same rasterization path as other HTML renderers.
+draws opaque RGB tiles and text on the logical canvas, rotates the image and
+atomically replaces the output PNG. Differences in tile boundaries and text
+rasterization between builds can affect the results of error-diffusion
+dithering. Compare dithering modes using the same Swatch build.
 
 The renderer emits unquantized RGB. It never converts to the target palette,
 dithers or simulates the display. ARPRT owns palette conversion, dithering,
@@ -45,11 +45,10 @@ same configuration through Screens with different
 `spec.imageProcessing.dithering` values; the renderer cannot observe that
 setting, so operators record it in `note`.
 
-Initial output supports both existing palettes, all four rotations and safe
+Output supports both existing palettes, all four rotations and safe
 area insets. Line/text samples, gradients, color measurement, automatic
 judgement, palette simulation, palettes other than `gray4`/`spectra6`,
-configurable tile sizes and interface localization are outside the initial
-scope.
+configurable tile sizes and interface localization are outside the scope.
 
 ## Configuration
 
@@ -93,8 +92,12 @@ built-in set.
 Reject unknown fields, duplicate keys, null values, invalid UTF-8, trailing
 JSON documents and files over 64 KiB. Trim `note` and `label`; an empty result
 behaves as omitted. Reject control characters, including newlines and tabs.
-Preserve other Unicode text and HTML-escape it; never interpret it as markup.
-Text that does not fit uses a single line with ellipsis.
+Render captions as literal text. Normalize to NFC for drawing, then use the
+bundled Noto Sans CJK JP glyphs, with a replacement glyph for unsupported
+characters. The rasterizer places glyphs in input order, with simple kerning.
+Browser bidirectional layout, complex script shaping and color emoji are
+outside the text rendering scope. Captions that do not fit use a single line
+with an ellipsis when space permits.
 
 ### Built-in candidate set
 
@@ -130,7 +133,7 @@ no label.
 
 ## Visual layout
 
-The page has a white background and a fixed grid of 30 equal tile slots.
+The page has a white background and a fixed grid of 30 tile slots, equal to within one pixel of grid rounding.
 The tile size is the same regardless of how many colors are configured, so
 photographs of different configurations remain comparable.
 
@@ -160,36 +163,30 @@ photographs of different configurations remain comparable.
   contrast ratio against the tile color; ties choose black. Text is never
   drawn in the tile color.
 
-Use about 16 px design padding. Sizes are initial layout parameters, subject to
-browser validation while preserving equal tile sizes and the 30-slot grid.
-The grid fills the area inside the safe area, padding and header. If that area
-leaves tiles smaller than 64 × 36 px, or the color text does not fit a tile,
-fail before declaring capture readiness and preserve the previous output.
-Labels may be ellipsized; the color text may not.
+Use 16 px design padding. The grid fills the area inside the safe area,
+padding and header. If that area leaves tiles smaller than 64 × 36 px, or
+the required header or color text does not fit, fail and preserve the previous
+output. Labels may be ellipsized. Hex values are always drawn in full.
 
-Use installed local sans-serif fonts. No fonts, images or styles are loaded
-from the network.
+Use the pinned Noto Sans CJK JP Bold font embedded at build time.
 
-## Job and capture contract
+## Job contract
 
-The implementation is an independent standard-library-only Go module under
-`renderers/swatch/`, following the existing static binary and scratch-image
-approach. Pin its toolchain independently; do not add a shared renderer SDK.
+The renderer is an independent Go module with a static binary and scratch
+image. Go's raster drawing and PNG packages handle the image, and
+`golang.org/x/image/font` rasterizes the bundled font.
 
 ```sh
 renderer --config /absolute/config.json \
   --context /arprt/context.json \
-  --output /arprt/output.png \
-  --webcappi-url http://capture.invalid:8080
+  --output /arprt/output.png
 ```
 
-`--context` and `--output` default to the paths above. `--webcappi-url` is
-required; `--webcappi-token-file` optionally supplies a separate Bearer token,
-using the existing renderer token grammar and 8 KiB limit. Require an absolute
-HTTP(S) capture URL without embedded credentials, query or fragment. Reject
-redirects. Read configuration, Context and optional credentials once, accepting
-projected volume symlinks. Do not log notes, labels, paths, credentials or
-device identities.
+`--config` is required. `--context` and `--output` default to the paths above.
+The deprecated `--webcappi-url` and `--webcappi-token-file` options are accepted
+and ignored for compatibility with older Screen manifests. Read configuration
+and Context once, accepting projected volume symlinks. Do not log notes,
+labels, paths or device identities.
 
 Accept Render Context `version: "v1"`, a nonempty `device.name`, and physical
 800 × 480 targets with palette `gray4` or `spectra6`. Rotation defaults to zero
@@ -197,38 +194,23 @@ and accepts only clockwise 0/90/180/270. Ignore unknown Context fields for
 forward compatibility. Limit Context to 1 MiB.
 
 Logical dimensions are 800 × 480 for 0/180 and 480 × 800 for 90/270. Apply
-rotation exactly once after validating capture. Output is always an opaque
-8-bit RGB PNG at physical 800 × 480.
+rotation exactly once after drawing. Output is an opaque 8-bit RGB PNG at
+physical 800 × 480, bounded by the 32 MiB controller input limit.
 
-Support optional `renderTarget.safeAreaInsets` in logical upright coordinates:
-omitted objects/edges mean zero, each edge is an integer from 0 through 4095,
-and remaining width/height must be positive. Reject null/noninteger known
-edges. Insets do not rotate again, shrink the capture viewport or reserve
-controller overlay space. Keep design padding inside the inset rectangle and
-pixels outside it white.
+Support optional `renderTarget.safeAreaInsets` in logical upright coordinates.
+Omitted objects and edges mean zero, each edge is an integer from 0 through
+4095, and remaining width and height must be positive. Reject null or
+noninteger known edges. Keep design padding inside the inset rectangle and
+pixels outside it white. The controller owns overlay space and delivery.
 
-POST self-contained UTF-8 HTML to webcappi `/capture` with `html_mode=file`,
-exact logical dimensions and `ready_selector=#swatch-ready`, using the default
-browser profile. The page makes no external resource requests. Wait for
-installed fonts, check tile and color-text bounds and complete two animation
-frames before readiness. Limit generated HTML to 1 MiB and capture PNG to
-32 MiB. Validate PNG signature, CRCs, static-image structure, complete decoding
-and exact logical dimensions before rotation and output encoding.
-
-Use a total execution deadline of 60 seconds and a shared capture budget of
-40 seconds. Retry HTTP 503/504 once, with at most two seconds of backoff within
-both deadlines; other errors fail immediately. Cancellation and SIGTERM stop
-work and clean temporary output. Report bounded error classes with nonzero exit
-status; successful replacement exits zero.
-
+Use a total execution deadline of 60 seconds. Cancellation and SIGTERM stop
+work and clean temporary output. Report bounded errors with nonzero exit status.
 Write a unique `.swatch-*.tmp` sibling of the destination, close it, check
 cancellation and atomically rename only after full success. Failures preserve
-existing output and remove temporary files. Support UID/GID 1000, a read-only
-root filesystem, dropped capabilities, no privilege escalation and no
-ServiceAccount token. Only the output parent is writable; no writable `/tmp`,
-runtime installation or local browser is required. Network egress is needed
-only for DNS and the trusted capture service. Notes and labels are sent to
-that service.
+existing output. Support UID/GID 1000, a read-only root filesystem, dropped
+capabilities, no privilege escalation and no ServiceAccount token. Only the
+output parent is writable. The Job needs no network, runtime installation,
+writable `/tmp` or capture service.
 
 ## Screen examples
 
@@ -241,7 +223,7 @@ Provide two Screen examples using the same synthetic configuration:
   `floyd-steinberg` and `bayer`.
 
 Use a long refresh interval (24h), since output only changes with
-configuration or Context. Use a synthetic capture endpoint. The release workflow
+configuration or Context. The release workflow
 pins both Screen assets to the published image digest.
 
 ## Acceptance criteria
@@ -252,32 +234,27 @@ pins both Screen assets to the published image digest.
 | Colors | Case normalization, duplicate rejection, invalid formats and the 1–24 limit |
 | Reference | Correct colors per palette; `reference: false` omits the row; candidates start on a new row |
 | Overlay | Black/white text selection by contrast, including ties; light-tile outline threshold |
-| Text | Omitted/blank, ordinary, long and Japanese note/label; markup escaped and labels/notes ellipsized |
-| Input | Invalid configuration, unsafe Context and resource limits fail before capture |
-| Layout | 1, 24 and maximum tiles in both orientations keep equal tile sizes and unclipped color text |
-| Target | Both palettes, all rotations and asymmetric safe areas preserve dimensions and white margins; insufficient safe areas fail readiness |
-| Capture | Readiness, timeout/retry, redirects, token isolation and malformed/oversized PNG handling |
+| Text | Omitted/blank, ordinary, long and Japanese note/label; literal markup and labels/notes ellipsized |
+| Input | Invalid configuration, unsafe Context and resource limits fail before replacement |
+| Layout | 1, 24 and maximum tiles in both orientations keep tile sizes equal to within one pixel and unclipped color text |
+| Target | Both palettes, all rotations and asymmetric safe areas preserve dimensions and white margins; insufficient safe areas fail rendering |
 | Output | Opaque RGB output; atomic replacement; previous output preserved and temporary files removed on failures/cancellation |
-| Container | Exact production image executes offline stub scenarios under the Job restrictions on native amd64 and arm64 |
+| Container | Exact production image executes offline scenarios under the Job restrictions on native amd64 and arm64 |
 
-Keep ordinary automated tests synthetic and offline with loopback capture
-stubs. Unit tests must verify that tile fills in generated HTML are the exact
-configured values. Real-browser capture must separately verify layout, fonts,
-readiness and that captured tile interiors keep their exact RGB values; stub
-tests do not establish those properties.
+Keep automated tests synthetic and offline. Verify exact RGB tile fills,
+caption fitting, safe-area geometry, physical output dimensions and output
+preservation in unit and CLI tests.
 
 Before completing executable changes, run `make check` and
-`make -C renderers/swatch container-check`. Record host architecture, native
-arm64 evidence, actual browser checks and any skipped checks. Kubernetes/PVC
-integration and physical-display appearance require separate acceptance and
-must not be inferred from unit, container or browser checks. The purpose of
-this renderer is to collect physical-display observations; those observations
-belong in the validation record, not in automated tests.
+`make -C renderers/swatch container-check`. Record the host architecture, native
+arm64 evidence and any skipped checks. Kubernetes/PVC integration and
+physical-display appearance require separate acceptance. Record
+physical-display observations in the validation record.
 
 ## Implementation boundaries
 
-The independent module, configuration schema, synthetic fixtures, CLI, embedded
-layout, unit/browser tests, Makefile, Dockerfile, container checker, Screen
+The independent module, configuration schema, synthetic fixtures, CLI, raster
+layout, unit tests, Makefile, Dockerfile, container checker, Screen
 examples, VERSION, changelog and validation record live under this directory.
 Renderer verification/release workflows, normal CI integration, release
 coordinator registration and the root README renderer index follow the

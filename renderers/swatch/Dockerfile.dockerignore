@@ -4,5 +4,9 @@
 !renderers/swatch/
 !renderers/swatch/Dockerfile
 !renderers/swatch/go.mod
+!renderers/swatch/go.sum
+!renderers/swatch/prepare_font.py
+!renderers/swatch/licenses/
+!renderers/swatch/licenses/Noto-OFL.txt
 !renderers/swatch/*.go
 !renderers/swatch/THIRD_PARTY_NOTICES.md

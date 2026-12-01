@@ -1,10 +1,20 @@
 FROM golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb AS build
 WORKDIR /src
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
-COPY renderers/swatch/go.mod ./
+RUN apk add --no-cache python3
+COPY renderers/swatch/go.mod renderers/swatch/go.sum ./
 RUN go mod download && go mod verify
+COPY renderers/swatch/prepare_font.py ./
+RUN python3 prepare_font.py
 COPY renderers/swatch/*.go ./
-RUN go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/renderer .
+RUN go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/renderer . && \
+    mkdir -p /out/licenses && \
+    cp /usr/local/go/LICENSE /out/licenses/Go-LICENSE && \
+    for module in golang.org/x/image golang.org/x/text golang.org/x/sys; do \
+        source="$(go list -m -f '{{.Dir}}' "$module")"; name="${module##*/}"; \
+        cp "$source/LICENSE" "/out/licenses/$name-LICENSE" || exit 1; \
+        if [ -f "$source/PATENTS" ]; then cp "$source/PATENTS" "/out/licenses/$name-PATENTS" || exit 1; fi; \
+    done
 
 FROM build AS tests
 RUN go test -mod=readonly -trimpath -c -o /out/renderer.test .
@@ -23,8 +33,8 @@ LABEL org.opencontainers.image.title="ARPRT Swatch renderer" \
       org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 COPY --from=build /out/renderer /app/renderer
-COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=build /usr/local/go/LICENSE /usr/share/licenses/arprt-renderer-swatch/Go-LICENSE
+COPY --from=build /out/licenses /usr/share/licenses/arprt-renderer-swatch
+COPY renderers/swatch/licenses/ /usr/share/licenses/arprt-renderer-swatch
 COPY LICENSE /usr/share/licenses/arprt-renderer-swatch/LICENSE
 COPY renderers/swatch/THIRD_PARTY_NOTICES.md /usr/share/licenses/arprt-renderer-swatch/THIRD_PARTY_NOTICES.md
 USER 1000:1000
