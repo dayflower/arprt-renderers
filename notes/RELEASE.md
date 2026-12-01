@@ -121,6 +121,12 @@ OCI labels, rejects existing version/platform tags and Releases, publishes the
 two platform tags and a multi-platform version index, and creates a GitHub
 Release with `<renderer>-index.json`. It does not publish `latest`.
 
+Prometheus validates its Screen template before publishing images. It renders
+`screen.yaml` from the tagged template using the published multi-platform index
+digest and attaches it alongside `prometheus-index.json` when creating the
+Release. Users download the asset and replace the synthetic hosts and credentials
+before applying it.
+
 ## Observe or resume
 
 ```sh
@@ -171,6 +177,14 @@ the recorded digest and manually finish that Release without rebuilding or
 repushing images. The coordinator reports failure/inconsistency; it does not
 attempt this repair.
 
+For Prometheus, use the tagged source and the verified index JSON at
+`dist/prometheus-index.json`. Set `IMAGE` to
+`ghcr.io/dayflower/arprt-renderer-prometheus`, `RELEASE_VERSION` to the version
+without the `v` prefix, and `SOURCE_REVISION` to the tagged commit SHA. From the
+repository root, run `python3 renderers/prometheus/release-notes.py` to recreate
+`dist/prometheus-release.md` and `dist/screen.yaml`. Use the generated notes and
+include both `prometheus-index.json` and `screen.yaml` when completing the Release.
+
 The workflow serializes renderer releases, but external pushes are outside that
 serialization. GHCR tags are not inherently immutable: limit package write
 permissions and use digest references for deployment. A 404 can conceal
@@ -190,7 +204,9 @@ These tasks remain manual; the coordinator does not perform or claim them:
    browser/cluster/physical acceptance separately. If release immutability
    prevents adding assets, record later evidence in editable notes/documents.
 4. Update the renderer README, validation record, GitHub Release notes and Screen
-   digest pins only after availability has been verified. Keep examples synthetic.
+   digest pins only after availability has been verified. Prometheus gets its
+   Screen digest from the Release asset, so its tracked template needs no digest
+   update. Keep examples synthetic.
 
 For example, after creating an empty Docker config directory:
 

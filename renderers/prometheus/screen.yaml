@@ -1,4 +1,4 @@
-# Synthetic example using the verified public Prometheus 0.4.1 index.
+# Synthetic Screen example. Replace the example hosts and credentials before applying.
 # Create these resources in the controller namespace.
 apiVersion: v1
 kind: ConfigMap
@@ -59,8 +59,7 @@ spec:
             secretName: prometheus-capture-v1
             defaultMode: 0444
       renderer:
-        # Pin the verified multi-platform release index.
-        image: ghcr.io/dayflower/arprt-renderer-prometheus@sha256:2d5fab44444034a5f085df7bfadd479b9108969a5a41ac6ebff1c3cd454a6688
+        image: __PROMETHEUS_RELEASE_IMAGE__
         args:
           - --config
           - /etc/prometheus-config/config.json
