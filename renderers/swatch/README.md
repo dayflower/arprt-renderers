@@ -6,7 +6,8 @@ BYOS, with no affiliation with or endorsement by TRMNL.
 ## Quick start
 
 Use an ARPRT installation with the `ArprtScreen` CRD. The published image
-supports Linux amd64 and arm64. The Job needs access to a webcappi capture service.
+supports Linux amd64 and arm64. The Job renders PNGs locally without runtime
+network access.
 
 1. In [GitHub Releases](https://github.com/dayflower/arprt-renderers/releases),
    choose a tag starting with `swatch/v`. Its notes list the tag and immutable
@@ -16,8 +17,8 @@ supports Linux amd64 and arm64. The Job needs access to a webcappi capture servi
    asset, copy the matching example from that release's source tag under
    `renderers/swatch/` and set `spec.source.job.renderer.image` to the
    immutable reference in its release notes.
-3. Set the webcappi URL. To compare dithering modes, use the same
-   color configuration in both assets and label each mode in `note`.
+3. To compare dithering modes, use the same color configuration in both assets
+   and label each mode in `note`.
 4. Apply the edited YAML in the controller namespace and assign the resulting
    Screen to a Device in ARPRT. Substitute your controller namespace for `arprt`
    and the downloaded filename for `screen.yaml` when needed.
@@ -26,11 +27,22 @@ supports Linux amd64 and arm64. The Job needs access to a webcappi capture servi
    kubectl apply -n arprt -f screen.yaml
    ```
 
+## Upgrading from browser capture
+
+Use the Screen examples that match the image version. Swatch 0.1.0 requires a
+webcappi URL. Direct-rendering builds still accept the old `--webcappi-url` and
+`--webcappi-token-file` arguments and ignore their values. After switching the
+image, remove these arguments and any volume mount used only for the token.
+Use the same Swatch build across a comparison series because text rasterization
+and grid rounding can change the final dither pattern.
+
 ## Configuration
 
 Use `{"version": 1}` for the built-in 24-color set and palette reference row.
 Set `colors` to test a custom set and `reference: false` to hide the palette row.
-See the [specification](SPEC.md) and [configuration schema](config.schema.json).
+Optional `note` and `label` text uses the bundled Noto Sans CJK JP font,
+including Japanese. The renderer substitutes a replacement glyph for
+unsupported characters. See the [specification](SPEC.md) and [configuration schema](config.schema.json).
 
 ## Development and validation
 

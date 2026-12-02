@@ -38,7 +38,6 @@ def check(image):
             ],
             check=True,
         )
-        # Test HTTP servers listen only on this container's loopback interface.
         # The test binary launches /app/renderer, including its default paths.
         subprocess.run(
             [

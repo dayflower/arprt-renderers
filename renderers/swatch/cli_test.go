@@ -4,18 +4,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"image/png"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"sync/atomic"
-	"syscall"
 	"testing"
-	"time"
 )
 
 func mustRead(t *testing.T, path string) []byte {
@@ -61,45 +56,14 @@ func checkCLI(t *testing.T, binary string) {
 	t.Helper()
 	root := t.TempDir()
 	configPath, contextPath := filepath.Join(root, "config.json"), filepath.Join(root, "context.json")
-	output, token := filepath.Join(root, "result.png"), filepath.Join(root, "token")
-	configuration := []byte(`{"version":1,"note":"Example <Harbor> & 湾","colors":[{"color":"#AAAA00","label":"muted"},{"color":"#808080"}]}`)
+	output := filepath.Join(root, "result.png")
+	configuration := []byte(`{"version":1,"note":"Example <Harbor> & 湾","colors":[{"color":"#AAAA00","label":"候補"},{"color":"#808080"}]}`)
 	put(t, configPath, configuration)
-	put(t, token, []byte("synthetic-token\n"))
 	// Projected volumes expose configuration through symlinks.
 	link := filepath.Join(root, "projected.json")
 	if err := os.Symlink(configPath, link); err != nil {
 		t.Fatal(err)
 	}
-	var mode atomic.Int32
-	var captures atomic.Int32
-	var captured atomic.Value
-	started := make(chan struct{}, 1)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		captures.Add(1)
-		b, _ := io.ReadAll(r.Body)
-		if mode.Load() == 2 {
-			started <- struct{}{}
-			<-r.Context().Done()
-			return
-		}
-		if mode.Load() == 1 {
-			w.WriteHeader(500)
-			return
-		}
-		if r.Method != "POST" || r.URL.Path != "/capture" || r.Header.Get("Authorization") != "Bearer synthetic-token" || r.URL.Query().Get("ready_selector") != "#swatch-ready" || r.URL.Query().Get("html_mode") != "file" {
-			t.Error("incorrect capture contract")
-		}
-		captured.Store(string(b))
-		width, _ := strconv.Atoi(r.URL.Query().Get("width"))
-		height, _ := strconv.Atoi(r.URL.Query().Get("height"))
-		w.Header().Set("Content-Type", "image/png")
-		if mode.Load() == 3 {
-			w.Write([]byte("not a PNG"))
-		} else {
-			w.Write(pngBytes(t, width, height))
-		}
-	}))
-	defer server.Close()
 	invoke := func(args []string) error {
 		if binary != "" {
 			cmd := exec.Command(binary, args...)
@@ -111,7 +75,18 @@ func checkCLI(t *testing.T, binary string) {
 		}
 		return run(context.Background(), args, io.Discard, io.Discard)
 	}
-	base := []string{"--config", link, "--webcappi-url", server.URL, "--webcappi-token-file", token}
+	assertPNG := func(path string) {
+		t.Helper()
+		data := mustRead(t, path)
+		cfg, err := png.DecodeConfig(bytes.NewReader(data))
+		if err != nil || cfg.Width != 800 || cfg.Height != 480 {
+			t.Fatalf("output dimensions: %+v (%v)", cfg, err)
+		}
+		if data[24] != 8 || data[25] != 2 {
+			t.Fatal("output is not 8-bit RGB PNG")
+		}
+	}
+	base := []string{"--config", link}
 	args := append(append([]string{}, base...), "--context", contextPath, "--output", output)
 	for _, palette := range []string{"gray4", "spectra6"} {
 		for _, rotation := range []int{0, 90, 180, 270} {
@@ -119,102 +94,74 @@ func checkCLI(t *testing.T, binary string) {
 			if err := invoke(args); err != nil {
 				t.Fatal(err)
 			}
-			html := captured.Load().(string)
-			if !strings.Contains(html, `left:12px;top:4px;`) || !strings.Contains(html, `Example &lt;Harbor&gt; &amp; 湾`) {
-				t.Fatal("safe area or escaped note missing")
-			}
-			if !strings.Contains(html, `background:#aaaa00;`) || !strings.Contains(html, `<span class="meta">`+palette+`</span>`) {
-				t.Fatal("configured color or palette missing")
-			}
-			prior := mustRead(t, output)
-			assertRotated(t, prior, rotation)
-			for _, failure := range []int32{1, 3} {
-				mode.Store(failure)
-				if err := invoke(args); err == nil || !bytes.Equal(prior, mustRead(t, output)) {
-					t.Fatal("capture failure replaced prior output")
-				}
-			}
-			mode.Store(0)
+			assertPNG(output)
 		}
+	}
+	prior := mustRead(t, output)
+	legacy := append(append([]string{}, args...), "--webcappi-url", "ignored", "--webcappi-token-file", filepath.Join(root, "missing-token"))
+	if err := invoke(legacy); err != nil || !bytes.Equal(prior, mustRead(t, output)) {
+		t.Fatalf("legacy flags affected offline rendering: %v", err)
 	}
 	if binary != "" {
 		if err := invoke(base); err != nil {
 			t.Fatal(err)
 		}
-		assertRotated(t, mustRead(t, "/arprt/output.png"), 0)
+		assertPNG("/arprt/output.png")
 		custom := append(append([]string{}, base...), "--context", "/input/context.json", "--output", output)
 		if err := invoke(custom); err != nil {
 			t.Fatal(err)
 		}
+		assertPNG(output)
 	}
-	prior := mustRead(t, output)
+
+	prior = mustRead(t, output)
 	for _, bad := range []string{`{}`, `{"version":1,"colors":[{"color":"#fff"}]}`, strings.Repeat("x", configLimit+1)} {
 		put(t, configPath, []byte(bad))
-		before := captures.Load()
-		if err := invoke(args); err == nil || captures.Load() != before || !bytes.Equal(prior, mustRead(t, output)) {
-			t.Fatal("invalid configuration reached capture or replaced output")
+		if err := invoke(args); err == nil || !bytes.Equal(prior, mustRead(t, output)) {
+			t.Fatal("invalid configuration replaced output")
 		}
 	}
 	put(t, configPath, configuration)
-	for _, path := range []string{contextPath, token} {
-		original := mustRead(t, path)
-		for _, bad := range []string{"bad token", strings.Repeat("x", (1<<20)+1)} {
-			put(t, path, []byte(bad))
-			before := captures.Load()
-			if err := invoke(args); err == nil || captures.Load() != before {
-				t.Fatal("invalid input reached capture")
-			}
+	for _, bad := range [][]byte{
+		[]byte(`{}`),
+		bytes.Repeat([]byte("x"), (1<<20)+1),
+		safeContext(0, `{"left":400,"top":200}`),
+	} {
+		put(t, contextPath, bad)
+		if err := invoke(args); err == nil || !bytes.Equal(prior, mustRead(t, output)) {
+			t.Fatal("invalid Context or layout replaced output")
 		}
-		put(t, path, original)
 	}
-	for _, bad := range [][]string{{}, {"--config", configPath}, {"--webcappi-url", server.URL}, append(args, "unexpected")} {
+	put(t, contextPath, contextBytes(0, "gray4"))
+	for _, bad := range [][]string{{}, {"--unknown"}, append(args, "unexpected")} {
 		if err := invoke(bad); err == nil {
 			t.Fatal("accepted invalid CLI arguments")
 		}
 	}
-	// Cancellation and the shipped CLI's SIGTERM path must interrupt capture
-	// and leave the previous image intact.
-	mode.Store(2)
-	done := make(chan error, 1)
-	if binary != "" {
-		cmd := exec.Command(binary, args...)
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		go func() { done <- cmd.Wait() }()
-		select {
-		case <-started:
-		case <-time.After(5 * time.Second):
-			cmd.Process.Kill()
-			t.Fatal("CLI did not start capture")
-		}
-		if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
-			t.Fatal(err)
-		}
-	} else {
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		go func() { done <- run(ctx, args, io.Discard, io.Discard) }()
-		select {
-		case <-started:
-		case <-time.After(5 * time.Second):
-			t.Fatal("capture did not start")
-		}
-		cancel()
-	}
-	select {
-	case err := <-done:
-		if err == nil {
-			t.Fatal("cancelled execution succeeded")
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("capture was not cancelled promptly")
-	}
 	if !bytes.Equal(prior, mustRead(t, output)) {
 		t.Fatal("failure replaced prior output")
 	}
-	paths, _ := filepath.Glob(filepath.Join(root, ".swatch-*.tmp"))
-	if len(paths) != 0 {
-		t.Fatal("temporary file leak")
+	paths, err := filepath.Glob(filepath.Join(root, ".swatch-*.tmp"))
+	if err != nil || len(paths) != 0 {
+		t.Fatalf("temporary files leaked: %v (%v)", paths, err)
+	}
+}
+
+func TestCLICancellation(t *testing.T) {
+	root := t.TempDir()
+	cfg := filepath.Join(root, "cfg")
+	contextPath := filepath.Join(root, "context")
+	output := filepath.Join(root, "output")
+	put(t, cfg, []byte(`{"version":1}`))
+	put(t, contextPath, contextBytes(0, "gray4"))
+	put(t, output, []byte("prior output"))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	args := []string{"--config", cfg, "--context", contextPath, "--output", output}
+	if err := run(ctx, args, io.Discard, io.Discard); err == nil {
+		t.Fatal("cancelled run succeeded")
+	}
+	if !bytes.Equal(mustRead(t, output), []byte("prior output")) {
+		t.Fatal("cancelled run replaced prior output")
 	}
 }

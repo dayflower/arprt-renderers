@@ -3,27 +3,18 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"hash/crc32"
 	"image"
 	"image/color"
 	"image/png"
 	"io"
-	"mime"
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"time"
 )
 
 const pngLimit = 32 << 20
-const htmlLimit = 1 << 20
 
 type renderContext struct {
 	Version string `json:"version"`
@@ -89,136 +80,7 @@ func readFile(path string, limit int) ([]byte, error) {
 	defer f.Close()
 	return readBounded(f, limit)
 }
-func newHTTPClient() *http.Client {
-	return &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	}}
-}
 
-func captureURL(base string, width, height int) (string, error) {
-	if httpURL(base) == "" {
-		return "", errors.New("expected HTTP(S) webcappi base URL without credentials")
-	}
-	u, _ := url.Parse(base)
-	if u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
-		return "", errors.New("webcappi base URL must not have a query or fragment")
-	}
-	u.Path = strings.TrimRight(u.Path, "/") + "/capture"
-	u.RawPath = ""
-	q := url.Values{"width": {strconv.Itoa(width)}, "height": {strconv.Itoa(height)}, "html_mode": {"file"}, "ready_selector": {"#swatch-ready"}}
-	u.RawQuery = q.Encode()
-	return u.String(), nil
-}
-func capture(ctx context.Context, client *http.Client, base, token string, body []byte, width, height int) ([]byte, error) {
-	address, err := captureURL(base, width, height)
-	if err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
-	defer cancel()
-	// Never follow redirects carrying the service's Bearer token or HTML body.
-	noRedirect := *client
-	noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	for attempt := 0; attempt < 2; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
-		if err != nil {
-			return nil, errors.New("invalid capture request")
-		}
-		req.Header.Set("Content-Type", "text/html; charset=utf-8")
-		req.Header.Set("Accept", "image/png")
-		if token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
-		}
-		resp, err := noRedirect.Do(req)
-		if err != nil {
-			return nil, errors.New("capture request failed or timed out")
-		}
-		if (resp.StatusCode == 503 || resp.StatusCode == 504) && attempt == 0 {
-			// Bound error reads and retry delays; all attempts share the same deadline.
-			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-			resp.Body.Close()
-			delay := time.Second
-			if v, e := strconv.Atoi(resp.Header.Get("Retry-After")); e == nil && v >= 0 {
-				if v > 2 {
-					v = 2
-				}
-				delay = time.Duration(v) * time.Second
-			}
-			timer := time.NewTimer(delay)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return nil, errors.New("capture deadline exceeded")
-			case <-timer.C:
-			}
-			continue
-		}
-		if resp.StatusCode != http.StatusOK {
-			resp.Body.Close()
-			return nil, fmt.Errorf("capture: HTTP %d", resp.StatusCode)
-		}
-		media, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-		if err != nil || media != "image/png" {
-			resp.Body.Close()
-			return nil, errors.New("capture did not return image/png")
-		}
-		data, err := readBounded(resp.Body, pngLimit)
-		resp.Body.Close()
-		if err != nil {
-			return nil, err
-		}
-		if _, err := decodePNG(data, width, height); err != nil {
-			return nil, err
-		}
-		return data, nil
-	}
-	return nil, errors.New("capture failed")
-}
-
-func decodePNG(data []byte, width, height int) (image.Image, error) {
-	if len(data) > pngLimit || len(data) < 8 || !bytes.Equal(data[:8], []byte("\x89PNG\r\n\x1a\n")) {
-		return nil, errors.New("invalid PNG signature or size")
-	}
-	// Go's decoder stops at IEND. Check every chunk CRC and reject trailing bytes,
-	// animation, and extra IEND payload before handing it to the decoder.
-	ended := false
-	for offset := 8; offset < len(data); {
-		if len(data)-offset < 12 {
-			return nil, errors.New("truncated PNG chunk")
-		}
-		length := int(binary.BigEndian.Uint32(data[offset : offset+4]))
-		if length > len(data)-offset-12 {
-			return nil, errors.New("truncated PNG data")
-		}
-		chunk := data[offset+4 : offset+8+length]
-		kind := string(chunk[:4])
-		if crc32.ChecksumIEEE(chunk) != binary.BigEndian.Uint32(data[offset+8+length:offset+12+length]) {
-			return nil, errors.New("invalid PNG checksum")
-		}
-		if kind == "acTL" || kind == "fcTL" || kind == "fdAT" {
-			return nil, errors.New("capture must be a static PNG")
-		}
-		offset += length + 12
-		if kind == "IEND" {
-			if length != 0 || offset != len(data) {
-				return nil, errors.New("invalid PNG ending")
-			}
-			ended = true
-		}
-	}
-	if !ended {
-		return nil, errors.New("missing PNG ending")
-	}
-	config, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil || config.Width != width || config.Height != height {
-		return nil, errors.New("capture PNG dimensions do not match logical canvas")
-	}
-	img, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, errors.New("invalid capture PNG")
-	}
-	return img, nil
-}
 func outputPNG(src image.Image, rotation int) ([]byte, error) {
 	w, h := src.Bounds().Dx(), src.Bounds().Dy()
 	dw, dh := w, h

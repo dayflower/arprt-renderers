@@ -1,61 +1,192 @@
 package main
 
 import (
-	"bytes"
+	"context"
+	_ "embed"
 	"errors"
-	"html/template"
+	"image"
+	"image/color"
+	"image/draw"
+	"strconv"
+	"strings"
+	"sync"
+	"unicode"
+
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/math/fixed"
+	"golang.org/x/text/unicode/norm"
 )
 
-// Colors are validated #rrggbb values before they reach the template.
-var page = template.Must(template.New("swatch").Funcs(template.FuncMap{
-	"css": func(s string) template.CSS { return template.CSS(s) },
-}).Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Swatch</title><style>
-*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#000}
-body{width:100vw;height:100vh;padding:16px;display:flex;flex-direction:column;gap:8px;font-family:"Noto Sans CJK JP","Noto Sans JP",Arial,sans-serif;overflow:hidden}
-header{display:flex;align-items:baseline;gap:12px;padding-bottom:6px;border-bottom:2px solid #000;flex-shrink:0;min-width:0;white-space:nowrap}
-h1{margin:0;font-size:20px;line-height:1.2;font-weight:750;flex-shrink:0}
-.meta{font-size:14px;line-height:1.2;font-weight:600;flex-shrink:0}
-.note{font-size:14px;line-height:1.2;min-width:0;overflow:hidden;text-overflow:ellipsis}
-#grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat({{.Columns}},minmax(0,1fr));grid-template-rows:repeat({{.Rows}},minmax(0,1fr));gap:4px}
-.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 4px;min-width:0;min-height:0;overflow:hidden}
-.tile.outline{border:1px solid #000}
-.hex{font-size:18px;line-height:1.15;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-.label{font-size:12px;line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-</style></head><body>
-<header><h1>SWATCH</h1><span class="meta">{{.Palette}}</span><span class="meta">rotation {{.Rotation}}</span>{{if .Note}}<span class="note" title="{{.Note}}">{{.Note}}</span>{{end}}</header>
-<main id="grid">{{range .Slots}}{{with .Tile}}<div class="tile{{if .Outline}} outline{{end}}" data-color="{{.Color}}" style="background:{{css .Color}};color:{{css .Text}}"><span class="hex">{{.Color}}</span>{{if .Label}}<span class="label" title="{{.Label}}">{{.Label}}</span>{{end}}</div>{{else}}<div class="slot"></div>{{end}}{{end}}</main>
-<script>
-(async()=>{
-try{
- await document.fonts.ready;
- const body=document.body.getBoundingClientRect(),style=getComputedStyle(document.body);
- const left=body.left+parseFloat(style.paddingLeft),top=body.top+parseFloat(style.paddingTop),right=body.right-parseFloat(style.paddingRight),bottom=body.bottom-parseFloat(style.paddingBottom);
- const inside=box=>box.width>0&&box.height>0&&box.left>=left-.5&&box.top>=top-.5&&box.right<=right+.5&&box.bottom<=bottom+.5;
- for(const element of document.querySelectorAll('header,h1,.meta,#grid,#grid>*')){
-   if(!inside(element.getBoundingClientRect()))throw Error('content outside safe layout');
- }
- for(const element of document.querySelectorAll('h1,.meta'))if(element.scrollWidth>element.clientWidth+1)throw Error('header overflow');
- for(const element of document.querySelectorAll('#grid>*')){
-   const box=element.getBoundingClientRect();
-   if(box.width<64||box.height<36)throw Error('tiles too small');
- }
- for(const hex of document.querySelectorAll('.hex')){
-   const tile=hex.parentElement.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(hex);
-   const ink=range.getBoundingClientRect();
-   if(ink.left<tile.left||ink.right>tile.right||ink.top<tile.top||ink.bottom>tile.bottom)throw Error('color text overflow');
- }
- await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
- document.body.id='swatch-ready';
-}catch(error){document.documentElement.dataset.layoutError=error.message;}
-})();
-</script></body></html>`))
+const (
+	designPadding = 16
+	headerHeight  = 32
+	headerGap     = 8
+	tileGap       = 4
+	minTileWidth  = 64
+	minTileHeight = 36
+)
 
-func renderHTML(v view) ([]byte, error) {
-	var b bytes.Buffer
-	if err := page.Execute(&b, v); err != nil || b.Len() > htmlLimit {
-		return nil, errors.New("cannot render swatch HTML")
+//go:embed assets/NotoSansCJKjp-Bold.otf
+var fontData []byte
+
+var swatchFont = sync.OnceValues(func() (*opentype.Font, error) {
+	return opentype.Parse(fontData)
+})
+
+func render(ctx context.Context, v view, target renderContext) (*image.RGBA, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-	return b.Bytes(), nil
+	area := target.safeBounds().Inset(designPadding)
+	grid := area
+	grid.Min.Y += headerHeight + headerGap
+	span := grid.Size().Sub(image.Pt(tileGap*(v.Columns-1), tileGap*(v.Rows-1)))
+	if span.X/v.Columns < minTileWidth || span.Y/v.Rows < minTileHeight {
+		return nil, errors.New("safe area leaves tiles smaller than 64 x 36")
+	}
+
+	typeface, err := swatchFont()
+	if err != nil {
+		return nil, errors.New("cannot parse embedded font")
+	}
+	title := newDrawer(typeface, 20)
+	meta := newDrawer(typeface, 14)
+	hex := newDrawer(typeface, 18)
+	label := newDrawer(typeface, 12)
+	defer title.Face.Close()
+	defer meta.Face.Close()
+	defer hex.Face.Close()
+	defer label.Face.Close()
+
+	w, h := target.logicalSize()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	fill(img, img.Bounds(), color.White)
+	header := image.Rect(area.Min.X, area.Min.Y, area.Max.X, area.Min.Y+headerHeight)
+	line := header
+	line.Max.Y -= 8
+	x := line.Min.X
+	for _, field := range []struct {
+		drawer *font.Drawer
+		text   string
+	}{
+		{&title, "SWATCH"}, {&meta, v.Palette}, {&meta, "rotation " + strconv.Itoa(v.Rotation)},
+	} {
+		bounds := textBounds(field.drawer.Face, field.text)
+		left := image.Rectangle{Min: image.Pt(x, line.Min.Y), Max: line.Max}
+		if !fitsText(bounds, left.Size()) {
+			return nil, errors.New("header text does not fit in the safe area")
+		}
+		drawText(field.drawer, img, left, bounds, field.text, color.Black, false)
+		x += (bounds.Max.X - bounds.Min.X).Ceil() + 12
+	}
+	if x < line.Max.X {
+		noteArea := image.Rect(x, line.Min.Y, line.Max.X, line.Max.Y)
+		text, bounds := fitCaption(meta.Face, v.Note, noteArea.Size())
+		drawText(&meta, img, noteArea, bounds, text, color.Black, false)
+	}
+	fill(img, image.Rect(header.Min.X, header.Max.Y-2, header.Max.X, header.Max.Y), color.Black)
+
+	for index, slot := range v.Slots {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if slot.Tile == nil {
+			continue
+		}
+		col, row := index%v.Columns, index/v.Columns
+		origin := grid.Min.Add(image.Pt(col*tileGap, row*tileGap))
+		// Divide the available span at each boundary to spread rounding by a pixel.
+		cell := image.Rectangle{
+			Min: origin.Add(image.Pt(col*span.X/v.Columns, row*span.Y/v.Rows)),
+			Max: origin.Add(image.Pt((col+1)*span.X/v.Columns, (row+1)*span.Y/v.Rows)),
+		}
+		tile := slot.Tile
+		if tile.Outline {
+			fill(img, cell, color.Black)
+			cell = cell.Inset(1)
+		}
+		fill(img, cell, rgbOf(tile.Color))
+
+		textColor := rgbOf(tile.Text)
+		hexArea := cell
+		if tile.Label != "" {
+			centerY := (cell.Min.Y + cell.Max.Y) / 2
+			hexArea.Min.Y, hexArea.Max.Y = centerY-17, centerY+2
+			labelArea := image.Rect(cell.Min.X+4, centerY+3, cell.Max.X-4, centerY+17)
+			text, bounds := fitCaption(label.Face, tile.Label, labelArea.Size())
+			drawText(&label, img, labelArea, bounds, text, textColor, true)
+		}
+		bounds := textBounds(hex.Face, tile.Color)
+		if !fitsText(bounds, hexArea.Size()) {
+			return nil, errors.New("hex color text does not fit in its tile")
+		}
+		drawText(&hex, img, hexArea, bounds, tile.Color, textColor, true)
+	}
+	return img, nil
+}
+
+func newDrawer(typeface *opentype.Font, size float64) font.Drawer {
+	// NewFace accepts every parsed font and the positive, fixed size and DPI used here.
+	face, _ := opentype.NewFace(typeface, &opentype.FaceOptions{Size: size, DPI: 72})
+	return font.Drawer{Face: face}
+}
+
+func rgbOf(hex string) color.RGBA {
+	value, _ := strconv.ParseUint(hex[1:], 16, 32)
+	return color.RGBA{R: uint8(value >> 16), G: uint8(value >> 8), B: uint8(value), A: 255}
+}
+
+func fill(img *image.RGBA, area image.Rectangle, c color.Color) {
+	draw.Draw(img, area, image.NewUniform(c), image.Point{}, draw.Src)
+}
+
+func textBounds(face font.Face, text string) fixed.Rectangle26_6 {
+	bounds, advance := font.BoundString(face, text)
+	// Include the advance as well as any ink extending beyond it.
+	bounds.Min.X = min(bounds.Min.X, 0)
+	bounds.Max.X = max(bounds.Max.X, advance)
+	return bounds
+}
+
+func fitsText(bounds fixed.Rectangle26_6, size image.Point) bool {
+	return (bounds.Max.X-bounds.Min.X).Ceil() <= size.X &&
+		(bounds.Max.Y-bounds.Min.Y).Ceil() <= size.Y
+}
+
+func fitCaption(face font.Face, caption string, size image.Point) (string, fixed.Rectangle26_6) {
+	var text strings.Builder
+	for _, r := range norm.NFC.String(caption) {
+		if _, ok := face.GlyphAdvance(r); !ok {
+			r = '□'
+		}
+		text.WriteRune(r)
+	}
+	s := text.String()
+	if bounds := textBounds(face, s); fitsText(bounds, size) {
+		return s, bounds
+	}
+	runes := []rune(s)
+	for n := len(runes) - 1; n >= 0; n-- {
+		clipped := strings.TrimRightFunc(string(runes[:n]), unicode.IsSpace) + "…"
+		if bounds := textBounds(face, clipped); fitsText(bounds, size) {
+			return clipped, bounds
+		}
+	}
+	return "", fixed.Rectangle26_6{}
+}
+
+func drawText(d *font.Drawer, img *image.RGBA, area image.Rectangle, bounds fixed.Rectangle26_6, text string, c color.Color, centered bool) {
+	if text == "" {
+		return
+	}
+	x := fixed.I(area.Min.X) - bounds.Min.X
+	if centered {
+		x += (fixed.I(area.Dx()) - (bounds.Max.X - bounds.Min.X)) / 2
+	}
+	y := fixed.I(area.Min.Y) - bounds.Min.Y + (fixed.I(area.Dy())-(bounds.Max.Y-bounds.Min.Y))/2
+	d.Dst = img.SubImage(area).(*image.RGBA)
+	d.Src = image.NewUniform(c)
+	d.Dot = fixed.Point26_6{X: x, Y: y}
+	d.DrawString(text)
 }

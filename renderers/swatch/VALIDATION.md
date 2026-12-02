@@ -1,5 +1,21 @@
 # Swatch validation
 
+## 2026-12-01 direct PNG rendering
+
+- `make check` passed with Go 1.27.3. The offline raster matrix covered 24
+  cases across both palettes, all four rotations and three synthetic
+  configurations. It checked exact tile fills, outlines, white gaps and
+  safe-area margins. Other tests checked insufficient space, visible Japanese
+  labels, ellipsis, four clockwise output rotations and atomic replacement.
+- The Linux amd64 scratch image passed `make -C renderers/swatch container-check`
+  with network access disabled, read-only root, UID/GID 1000 and dropped
+  capabilities. The shipped CLI generated physical 800 × 480 RGB PNGs using
+  default and custom paths. Existing Screen arguments worked without opening a
+  token file, and invalid input or layout preserved the last output.
+- A static Linux arm64 cross-build succeeded. Native arm64 execution,
+  Kubernetes Job and PVC integration, and physical displays were outside this
+  local validation run.
+
 ## Initial implementation: 2026-11-23
 
 This section records prepublication evidence. See the publication record

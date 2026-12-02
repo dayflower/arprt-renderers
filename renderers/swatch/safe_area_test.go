@@ -1,8 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
+	"image"
 	"strings"
 	"testing"
 )
@@ -15,8 +15,7 @@ func safeContext(rotation int, insets string) []byte {
 	return []byte(fmt.Sprintf(`{"version":"v1","device":{"name":"synthetic"},"renderTarget":{"width":800,"height":480,"palette":"gray4","rotation":%d%s}}`, rotation, extra))
 }
 
-func TestSafeAreaContextAndLayout(t *testing.T) {
-	page := []byte("<html><head><style>body{padding:8px}</style></head><body><main>content</main></body></html>")
+func TestSafeAreaContext(t *testing.T) {
 	for _, rotation := range []int{0, 90, 180, 270} {
 		for _, insets := range []string{"", `{}`, `{"top":0,"bottom":0,"left":0,"right":0}`, `{"left":12}`, `{"top":4,"bottom":8,"left":12,"right":16,"future":true}`} {
 			t.Run(fmt.Sprintf("%d/%s", rotation, insets), func(t *testing.T) {
@@ -25,29 +24,10 @@ func TestSafeAreaContextAndLayout(t *testing.T) {
 					t.Fatal(err)
 				}
 				w, h := c.logicalSize()
-				cw, ch := c.contentSize()
 				i := c.Target.SafeAreaInsets
-				if cw != w-i.Left-i.Right || ch != h-i.Top-i.Bottom {
-					t.Fatal("incorrect content size")
-				}
-				body, err := c.layoutHTML(page)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if i == (safeAreaInsets{}) {
-					if !bytes.Equal(body, page) {
-						t.Fatal("zero insets changed layout")
-					}
-				} else {
-					want := fmt.Sprintf("left:%dpx;top:%dpx;width:%dpx!important;height:%dpx!important", i.Left, i.Top, cw, ch)
-					if !strings.Contains(string(body), want) || !bytes.Contains(body, []byte("padding:8px")) {
-						t.Fatal("missing inset placement or design padding")
-					}
-				}
-				// Safe area never changes capture/output dimensions.
-				ww, hh := c.logicalSize()
-				if ww != w || hh != h {
-					t.Fatal("safe area resized canvas")
+				want := image.Rect(i.Left, i.Top, w-i.Right, h-i.Bottom)
+				if got := c.safeBounds(); got != want {
+					t.Fatalf("safe bounds %v, want %v", got, want)
 				}
 			})
 		}

@@ -157,7 +157,8 @@ class ReleaseTests(unittest.TestCase):
         notes = write.call_args.args[0]
         self.assertIn(environment["IMAGE"] + "@" + index["digest"], notes)
         self.assertIn(environment["SOURCE_REVISION"], notes)
-        self.assertIn("No webcappi browser", notes)
+        self.assertIn("needs no runtime network access", notes)
+        self.assertIn("Kubernetes cluster and physical display", notes)
         for invalid in (
             dict(index, digest="invalid"),
             dict(index, manifests=index["manifests"][:1]),

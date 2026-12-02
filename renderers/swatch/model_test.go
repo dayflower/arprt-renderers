@@ -90,37 +90,3 @@ func TestGridPlacement(t *testing.T) {
 		t.Fatal("reference disabled", colors)
 	}
 }
-
-func TestLayoutHTML(t *testing.T) {
-	c, _ := parseConfig([]byte(`{"version":1,"note":"<script>湾 & \"x\"</script>","colors":[{"color":"#AAAA00","label":"<b>muted</b>"},{"color":"#123456"}]}`))
-	body, err := renderHTML(buildView(c, mustContext(t, 90, "spectra6")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	html := string(body)
-	if strings.Contains(html, "<script>湾") || strings.Contains(html, "<b>muted") || !strings.Contains(html, "&lt;script&gt;湾 &amp;") || !strings.Contains(html, "&lt;b&gt;muted&lt;/b&gt;") {
-		t.Fatal("text escaping")
-	}
-	// Tile fills are the exact configured, normalized values.
-	for _, want := range []string{
-		`style="background:#aaaa00;color:#000000"`, `style="background:#123456;color:#ffffff"`,
-		`style="background:#ffffff;color:#000000"`, `<span class="hex">#aaaa00</span>`,
-		`repeat(3,minmax(0,1fr))`, `repeat(10,minmax(0,1fr))`, `<span class="meta">spectra6</span>`, `rotation 90`,
-		`class="tile outline" data-color="#ffffff"`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Fatalf("missing %s", want)
-		}
-	}
-	if n := strings.Count(html, `class="tile`) + strings.Count(html, `class="slot"`); n != slotCount {
-		t.Fatal("slot count", n)
-	}
-	if strings.Contains(html, "synthetic-display") {
-		t.Fatal("device name displayed")
-	}
-	c, _ = parseConfig([]byte(`{"version":1}`))
-	body, _ = renderHTML(buildView(c, mustContext(t, 0, "gray4")))
-	if strings.Contains(string(body), `class="note"`) || strings.Contains(string(body), `class="label"`) || !strings.Contains(string(body), `repeat(6,minmax(0,1fr))`) {
-		t.Fatal("optional note/label or landscape grid")
-	}
-}

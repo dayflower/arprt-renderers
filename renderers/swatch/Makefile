@@ -10,6 +10,7 @@ REVISION ?= unknown
 setup:
 	$(GO) mod download
 	$(GO) mod verify
+	$(PYTHON) prepare_font.py
 
 build:
 	mkdir -p dist
