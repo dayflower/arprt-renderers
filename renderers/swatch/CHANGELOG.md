@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-02)
 
 - Render Swatch PNGs directly with a bundled font. The Job needs no capture
   service, credentials or network access.
