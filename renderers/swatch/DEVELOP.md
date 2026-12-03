@@ -9,9 +9,9 @@ renderers/swatch/dist/renderer --config /absolute/config.json \
   --context /absolute/context.json --output /absolute/output.png
 ```
 
-Setup downloads the pinned Go modules and prepares the embedded Noto Sans CJK
-JP Bold font. Source and container builds use the same font preparation script
-and SHA-256 digest. Go 1.27.3 is pinned in this renderer's module. See the
+Setup downloads the pinned Go modules, including the Go Bold font from
+`golang.org/x/image`. Go 1.27.3 is pinned in this renderer's module. See [optional build-time fonts](custom-fonts/README.md)
+for `FONT_FILE` and image packaging. See the
 [specification](SPEC.md) for configuration and image behavior.
 
 ## Job contract
@@ -45,8 +45,8 @@ exact production image under network-none, UID/GID 1000, read-only root, dropped
 capabilities and no privilege escalation. Tests cover the default and custom
 CLI paths, legacy arguments, both palettes, all rotations, output preservation
 and cancellation. The raster matrix checks exact tile colors, white margins,
-outlines, gaps and insufficient safe areas. Caption tests cover Japanese,
-fitting, ellipsis and replacement glyphs. See [the validation record](VALIDATION.md)
+outlines, gaps and insufficient safe areas. Caption tests cover Unicode input,
+fitting, ellipsis and fallback for missing glyphs. See [the validation record](VALIDATION.md)
 for build, architecture, cluster and physical-display evidence.
 
 Normal CI calls `check-swatch.yaml`. Independent `swatch/vMAJOR.MINOR.PATCH`

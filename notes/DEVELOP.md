@@ -316,7 +316,7 @@ Linux amd64/arm64; its renderer documents record the verified public digest.
 ## Swatch development
 
 Swatch owns an independent Go module, configuration schema, raster layout,
-pinned build-time font, fixtures, image and release tooling under
+fixtures, image and release tooling under
 `renderers/swatch/`. Its module pins Go 1.27.3 independently. Root setup/check
 discovers its Makefile. Normal CI calls `check-swatch.yaml`; independent Swatch
 releases call only that renderer's verification workflow and publish the exact
@@ -329,8 +329,7 @@ make -C renderers/swatch image
 make -C renderers/swatch container-check
 ```
 
-Run Swatch setup before source checks to prepare its embedded font. Tests use
-synthetic inputs and run offline. They cover configuration, exact tile fills,
+Tests use synthetic inputs and run offline. They cover configuration, exact tile fills,
 caption fitting, rotation, output preservation, cancellation and the shipped
 CLI under Job restrictions. See the renderer [README](../renderers/swatch/README.md)
 and [validation record](../renderers/swatch/VALIDATION.md) for architecture,

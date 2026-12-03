@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	_ "embed"
 	"errors"
 	"image"
 	"image/color"
@@ -27,11 +26,19 @@ const (
 	minTileHeight = 36
 )
 
-//go:embed assets/NotoSansCJKjp-Bold.otf
-var fontData []byte
-
 var swatchFont = sync.OnceValues(func() (*opentype.Font, error) {
-	return opentype.Parse(fontData)
+	typeface, err := opentype.Parse(fontData)
+	if err != nil {
+		return nil, errors.New("cannot parse embedded font")
+	}
+	face := newDrawer(typeface, 18).Face
+	defer face.Close()
+	for _, r := range "SWATCH gray4spectra6 rotation #0123456789abcdef?." {
+		if _, ok := face.GlyphAdvance(r); !ok {
+			return nil, errors.New("embedded font lacks required Swatch glyphs")
+		}
+	}
+	return typeface, nil
 })
 
 func render(ctx context.Context, v view, target renderContext) (*image.RGBA, error) {
@@ -48,7 +55,7 @@ func render(ctx context.Context, v view, target renderContext) (*image.RGBA, err
 
 	typeface, err := swatchFont()
 	if err != nil {
-		return nil, errors.New("cannot parse embedded font")
+		return nil, err
 	}
 	title := newDrawer(typeface, 20)
 	meta := newDrawer(typeface, 14)
@@ -155,20 +162,18 @@ func fitsText(bounds fixed.Rectangle26_6, size image.Point) bool {
 }
 
 func fitCaption(face font.Face, caption string, size image.Point) (string, fixed.Rectangle26_6) {
-	var text strings.Builder
-	for _, r := range norm.NFC.String(caption) {
+	runes := []rune(norm.NFC.String(caption))
+	for i, r := range runes {
 		if _, ok := face.GlyphAdvance(r); !ok {
-			r = '□'
+			runes[i] = '?'
 		}
-		text.WriteRune(r)
 	}
-	s := text.String()
-	if bounds := textBounds(face, s); fitsText(bounds, size) {
-		return s, bounds
+	text := string(runes)
+	if bounds := textBounds(face, text); fitsText(bounds, size) {
+		return text, bounds
 	}
-	runes := []rune(s)
 	for n := len(runes) - 1; n >= 0; n-- {
-		clipped := strings.TrimRightFunc(string(runes[:n]), unicode.IsSpace) + "…"
+		clipped := strings.TrimRightFunc(string(runes[:n]), unicode.IsSpace) + "..."
 		if bounds := textBounds(face, clipped); fitsText(bounds, size) {
 			return clipped, bounds
 		}

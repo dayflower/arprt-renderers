@@ -8,7 +8,7 @@
     "version": {"type": "integer", "const": 1},
     "note": {
       "type": "string",
-      "description": "Header text. Trimmed at runtime, then limited to 128 Unicode code points; control characters are rejected. Empty means no note."
+      "description": "Header text. Limited to 128 Unicode code points after trimming. Control characters are rejected. Empty means no note."
     },
     "reference": {
       "type": "boolean",
@@ -28,7 +28,7 @@
           "color": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
           "label": {
             "type": "string",
-            "description": "Trimmed at runtime, then limited to 32 Unicode code points; control characters are rejected. Empty means no label."
+            "description": "Tile caption. Limited to 32 Unicode code points after trimming. Control characters are rejected. Empty means no label."
           }
         }
       }
