@@ -51,7 +51,19 @@ An offline regression compares complete PNG bytes with and without asymmetric
 insets at all four rotations. This is software evidence, not new controller or
 physical-display acceptance.
 
+## CI and releases
+
+The [Picsum verification workflow](../../.github/workflows/check-picsum.yaml)
+runs scoped Ruff checks, checks Go formatting, runs `go vet` and Go tests, and
+runs the Python release guard tests. Its native amd64 and arm64 jobs build and
+check the production image. The release calls this workflow directly and
+publishes the tested native images.
+
 ## Building and publishing an image
+
+`image` and `container-check` accept `IMAGE` and default to
+`arprt-renderer-picsum:dev`. The `image` target also accepts `VERSION` and
+`REVISION` for OCI labels.
 
 To build/push a custom image, use your own registry and update
 `spec.source.job.renderer.image`:

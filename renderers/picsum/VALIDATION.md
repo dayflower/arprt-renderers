@@ -13,3 +13,16 @@ labels. The public digest passed the offline container checker after publication
 on native Linux amd64. Postpublication native arm64 execution, live Picsum
 requests, Kubernetes/PVC integration and physical-display tests were outside
 this verification.
+
+## Picsum 0.2.0 publication
+
+The [Picsum 0.2.0 release](https://github.com/dayflower/arprt-renderers/releases/tag/picsum/v0.2.0)
+passed native Linux amd64 and arm64 container builds, offline unit tests and CLI
+checks under Job restrictions at source revision
+`c14896bacee28e645089518bf1d8c0a09f602ab0`. Anonymous public tag/digest pulls and
+OCI revision/version labels were verified for both platforms. Published image
+config digests match the exact image archives tested on the native runners.
+The public amd64 image also passed the offline container checker after publication.
+
+Live Picsum requests, Kubernetes scheduling/PVC collection, physical displays
+and postpublication native arm64 execution were outside the verification scope.
