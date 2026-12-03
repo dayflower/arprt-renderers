@@ -10,9 +10,9 @@ nor these renderers are affiliated with or endorsed by TRMNL.
 | --- | --- | --- | --- |
 | [RSS](renderers/rss/README.md) | Job | Display RSS feeds | [webcappi](https://github.com/dayflower/webcappi) for capture |
 | [iCalendar](renderers/ical/README.md) | Job | Display month calendars and agendas | [webcappi](https://github.com/dayflower/webcappi) for capture |
-| [Picsum](renderers/picsum/README.md) | Job | Display photographs | Lorem Picsum, or none with local images |
-| [Weather](renderers/weather/README.md) | Job | Display current weather and forecasts | Open-Meteo, [webcappi](https://github.com/dayflower/webcappi) for capture |
-| [Prometheus](renderers/prometheus/README.md) | Job | Configurable metric dashboards | Prometheus, [webcappi](https://github.com/dayflower/webcappi) for capture |
+| [Picsum](renderers/picsum/README.md) | Job | Display photographs | [Lorem Picsum](https://picsum.photos/), or none with local images |
+| [Weather](renderers/weather/README.md) | Job | Display current weather and forecasts | [Open-Meteo](https://open-meteo.com/), [webcappi](https://github.com/dayflower/webcappi) for capture |
+| [Prometheus](renderers/prometheus/README.md) | Job | Configurable metric dashboards | [Prometheus](https://prometheus.io/), [webcappi](https://github.com/dayflower/webcappi) for capture |
 | [Countdown](renderers/countdown/README.md) | Job | Display days until a configured date | [webcappi](https://github.com/dayflower/webcappi) for capture |
 | [Swatch](renderers/swatch/README.md) | Job | Display color tiles for palette conversion checks | None |
 | [Today](renderers/today/README.md) | Job | Display the current date in a configured time zone | None |
