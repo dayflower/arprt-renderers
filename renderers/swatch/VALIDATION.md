@@ -149,3 +149,28 @@ The published Linux amd64 image passed the offline container checker under the
 Job restrictions on the local amd64 host. Postpublication native arm64
 execution, Kubernetes Job/PVC integration and physical-display checks remain
 unverified for this release.
+
+## 2026-12-03 Swatch 0.2.1 publication
+
+[Swatch 0.2.1](https://github.com/dayflower/arprt-renderers/releases/tag/swatch/v0.2.1)
+was published from source revision `9360b6a4300fed7105016b8ca64f1930510debec`.
+The [main-push CI run](https://github.com/dayflower/arprt-renderers/actions/runs/47009287287)
+and the [Swatch release workflow](https://github.com/dayflower/arprt-renderers/actions/runs/47009542742)
+passed. The release workflow built and tested the Linux amd64 and arm64 images
+on native runners under the Job restrictions and published the tested archives.
+
+The public image tag is `ghcr.io/dayflower/arprt-renderer-swatch:0.2.1`.
+The immutable multi-platform reference is:
+
+```text
+ghcr.io/dayflower/arprt-renderer-swatch@sha256:a2d694a1a0b457d4d9c19e8ad40470e4200e5e1c5cad12c58977cbf537f51b69
+```
+
+Anonymous pulls by tag and digest passed on both platforms with an empty Docker
+configuration. Both images reported the expected platform, OCI version, source
+repository and revision. Downloaded `screen.yaml` and `screen-dithered.yaml`
+matched their tagged templates with the renderer image pinned to this digest.
+
+The published Linux amd64 image passed the offline container checker locally.
+Postpublication native arm64 execution, Kubernetes Job/PVC integration and
+physical-display checks remain unverified for this release.
