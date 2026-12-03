@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-03)
 
 - Use Go Bold by default and allow a local static font to be embedded at
   build time. Render unsupported caption glyphs as `?`.
