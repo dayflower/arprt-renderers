@@ -90,14 +90,13 @@ notation. An empty `colors` array is invalid; omit the field to use the
 built-in set.
 
 Reject unknown fields, duplicate keys, null values, invalid UTF-8, trailing
-JSON documents and files over 64 KiB. Trim `note` and `label`; an empty result
-behaves as omitted. Reject control characters, including newlines and tabs.
-Render captions as literal text. Normalize to NFC for drawing, then use the
-bundled Noto Sans CJK JP glyphs, with a replacement glyph for unsupported
-characters. The rasterizer places glyphs in input order, with simple kerning.
-Browser bidirectional layout, complex script shaping and color emoji are
-outside the text rendering scope. Captions that do not fit use a single line
-with an ellipsis when space permits.
+JSON documents and files over 64 KiB. Reject control characters in `note` and
+`label`. Trim leading and trailing whitespace before checking the character
+limit. An empty result behaves as omitted. Render captions as literal text
+using NFC-normalized Unicode and the glyphs available in the embedded font.
+Missing caption glyphs render as `?`. Captions that do not fit use a single
+line with a three-dot ellipsis when space permits. Glyphs are drawn in input
+order with simple kerning.
 
 ### Built-in candidate set
 
@@ -168,7 +167,8 @@ padding and header. If that area leaves tiles smaller than 64 × 36 px, or
 the required header or color text does not fit, fail and preserve the previous
 output. Labels may be ellipsized. Hex values are always drawn in full.
 
-Use the pinned Noto Sans CJK JP Bold font embedded at build time.
+Use Go Bold by default. A static TTF or OTF font can be embedded at build
+time by setting `FONT_FILE`.
 
 ## Job contract
 
@@ -234,7 +234,7 @@ pins both Screen assets to the published image digest.
 | Colors | Case normalization, duplicate rejection, invalid formats and the 1–24 limit |
 | Reference | Correct colors per palette; `reference: false` omits the row; candidates start on a new row |
 | Overlay | Black/white text selection by contrast, including ties; light-tile outline threshold |
-| Text | Omitted/blank, ordinary, long and Japanese note/label; literal markup and labels/notes ellipsized |
+| Text | Omitted, blank, ordinary and long captions; literal punctuation, Unicode, ellipsis and missing-glyph fallback |
 | Input | Invalid configuration, unsafe Context and resource limits fail before replacement |
 | Layout | 1, 24 and maximum tiles in both orientations keep tile sizes equal to within one pixel and unclipped color text |
 | Target | Both palettes, all rotations and asymmetric safe areas preserve dimensions and white margins; insufficient safe areas fail rendering |

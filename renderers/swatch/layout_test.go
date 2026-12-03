@@ -7,16 +7,19 @@ import (
 	"image/color"
 	"strings"
 	"testing"
+
+	"golang.org/x/image/font/gofont/gobold"
+	"golang.org/x/image/font/opentype"
 )
 
 func TestRasterLayout(t *testing.T) {
 	var labeled []string
 	for i, c := range builtinColors {
-		labeled = append(labeled, fmt.Sprintf(`{"color":%q,"label":"候補 %d <Long> label text & more"}`, c, i+1))
+		labeled = append(labeled, fmt.Sprintf(`{"color":%q,"label":"Test %d <Long> label & more"}`, c, i+1))
 	}
 	cases := []struct{ name, config string }{
 		{"defaults", `{"version":1}`},
-		{"labels", `{"version":1,"note":"` + strings.Repeat("dithering: none 湾 ", 7) + `","colors":[` + strings.Join(labeled, ",") + `]}`},
+		{"labels", `{"version":1,"note":"` + strings.Repeat("dithering: none demo ", 6) + `","colors":[` + strings.Join(labeled, ",") + `]}`},
 		{"single", `{"version":1,"reference":false,"colors":[{"color":"#aaaa00","label":"muted"}]}`},
 	}
 	white, black := rgbOf("#ffffff"), rgbOf("#000000")
@@ -93,26 +96,39 @@ func TestRasterLayout(t *testing.T) {
 	}
 }
 
+func TestEmbeddedFont(t *testing.T) {
+	if _, err := swatchFont(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCaption(t *testing.T) {
-	typeface, err := swatchFont()
+	typeface, err := opentype.Parse(gobold.TTF)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d := newDrawer(typeface, 12)
 	defer d.Face.Close()
-	for _, r := range "候補湾…□" {
+	for r := ' '; r <= '~'; r++ {
 		if _, ok := d.Face.GlyphAdvance(r); !ok {
 			t.Fatalf("embedded font does not cover %q", r)
+		}
+	}
+	digitWidth, _ := d.Face.GlyphAdvance('0')
+	for r := '1'; r <= '9'; r++ {
+		width, _ := d.Face.GlyphAdvance(r)
+		if width != digitWidth {
+			t.Fatalf("embedded font does not use tabular digits: %q has advance %v, want %v", r, width, digitWidth)
 		}
 	}
 	for _, tc := range []struct {
 		label, want string
 		size        image.Point
 	}{
-		{"候補 <B>", "候補 <B>", image.Pt(100, 15)},
-		{"候補 候補 候補", "候補…", image.Pt(37, 15)},
-		{"e\u0301\U0010ffff", "é□", image.Pt(100, 15)},
-		{"候補", "", image.Pt(1, 15)},
+		{"A <B>", "A <B>", image.Pt(100, 15)},
+		{"Test Test Test", "Test...", image.Pt(36, 15)},
+		{"Cafe\u0301 湾", "Café ?", image.Pt(100, 15)},
+		{"Test", "", image.Pt(1, 15)},
 	} {
 		got, bounds := fitCaption(d.Face, tc.label, tc.size)
 		if got != tc.want || !fitsText(bounds, tc.size) {
@@ -123,7 +139,7 @@ func TestCaption(t *testing.T) {
 
 func TestRasterDrawsHexAndCaption(t *testing.T) {
 	target := mustContext(t, 0, "gray4")
-	cfg, err := parseConfig([]byte(`{"version":1,"reference":false,"colors":[{"color":"#000000","label":"候補"}]}`))
+	cfg, err := parseConfig([]byte(`{"version":1,"reference":false,"colors":[{"color":"#000000","label":"Test"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +148,7 @@ func TestRasterDrawsHexAndCaption(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The first 124 x 81 tile begins at (16,56). Its color code is above
-	// the center and its short Japanese caption is below.
+	// the center and its short caption is below.
 	for _, band := range []image.Rectangle{
 		image.Rect(24, 80, 132, 98),
 		image.Rect(24, 99, 132, 114),
@@ -140,13 +156,13 @@ func TestRasterDrawsHexAndCaption(t *testing.T) {
 		ink := 0
 		for y := band.Min.Y; y < band.Max.Y; y++ {
 			for x := band.Min.X; x < band.Max.X; x++ {
-				if img.RGBAAt(x, y) == rgbOf("#ffffff") {
+				if img.RGBAAt(x, y) != rgbOf("#000000") {
 					ink++
 				}
 			}
 		}
 		if ink < 8 {
-			t.Fatalf("missing white text pixels in %v", band)
+			t.Fatalf("missing text pixels in %v", band)
 		}
 	}
 }

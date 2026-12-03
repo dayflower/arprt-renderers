@@ -1,5 +1,14 @@
 # Swatch validation
 
+## 2026-12-03 build-time fonts
+
+`make check` and Linux amd64 offline `container-check` passed for the default
+Go Bold image and a custom Noto Sans CJK JP Bold image. A local custom build
+rendered a synthetic Japanese note and tile labels. Rebuilding without
+`FONT_FILE` restored Go Bold and rendered unavailable glyphs as question marks.
+The default static Linux arm64 binary cross-built successfully. Native arm64,
+Kubernetes and physical-display execution were outside this validation run.
+
 ## 2026-12-01 direct PNG rendering
 
 - `make check` passed with Go 1.27.3. The offline raster matrix covered 24

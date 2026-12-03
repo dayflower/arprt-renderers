@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Use Go Bold by default and allow a local static font to be embedded at
+  build time. Render unsupported caption glyphs as `?`.
+
 ## 0.2.0 (2026-12-02)
 
 - Render Swatch PNGs directly with a bundled font. The Job needs no capture

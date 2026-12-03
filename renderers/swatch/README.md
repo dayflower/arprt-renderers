@@ -40,9 +40,10 @@ and grid rounding can change the final dither pattern.
 
 Use `{"version": 1}` for the built-in 24-color set and palette reference row.
 Set `colors` to test a custom set and `reference: false` to hide the palette row.
-Optional `note` and `label` text uses the bundled Noto Sans CJK JP font,
-including Japanese. The renderer substitutes a replacement glyph for
-unsupported characters. See the [specification](SPEC.md) and [configuration schema](config.schema.json).
+Optional `note` and `label` accept Unicode text. Swatch uses Go Bold by
+default and draws `?` for a missing glyph. To display additional scripts such
+as Japanese, [choose a font at build time](custom-fonts/README.md). See the
+[specification](SPEC.md) and [configuration schema](config.schema.json).
 
 ## Development and validation
 

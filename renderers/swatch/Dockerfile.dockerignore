@@ -5,8 +5,10 @@
 !renderers/swatch/Dockerfile
 !renderers/swatch/go.mod
 !renderers/swatch/go.sum
-!renderers/swatch/prepare_font.py
-!renderers/swatch/licenses/
-!renderers/swatch/licenses/Noto-OFL.txt
 !renderers/swatch/*.go
+!renderers/swatch/custom-fonts/
+!renderers/swatch/custom-fonts/README.md
+!renderers/swatch/custom-fonts/*.ttf
+!renderers/swatch/custom-fonts/*.otf
+!renderers/swatch/custom-fonts/LICENSE*
 !renderers/swatch/THIRD_PARTY_NOTICES.md
