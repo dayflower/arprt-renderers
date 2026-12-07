@@ -3,6 +3,8 @@
 Display the current date in a configured time zone. Today draws the PNG directly and runs offline. ARPRT is an independent, unofficial Kubernetes controller for TRMNL
 BYOS, with no affiliation with or endorsement by TRMNL.
 
+![English date display reading November 7, Saturday, 2026](examples/sample-en.png)
+
 ## Quick start
 
 Use an ARPRT installation with the `ArprtScreen` CRD. The published image

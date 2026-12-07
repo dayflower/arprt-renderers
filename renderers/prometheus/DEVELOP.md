@@ -159,11 +159,28 @@ budget. Retry bytes and attempts count cumulatively; cancellation never extends
 a deadline. Capture receives at most the remaining total time minus the output
 reserve. It cannot renew the total deadline.
 
-## Synthetic energy examples and browser checks
+## README sample
 
-The tracked examples split [summary](examples/summary.json),
-[history](examples/history.json) and [daily](examples/daily.json) for readability.
-They use synthetic metric names and public example hosts, without credentials.
+Use a [local webcappi](https://github.com/dayflower/webcappi#quick-start) at
+`http://127.0.0.1:8080`. From this renderer directory, export the synthetic
+snapshot and render the [Demo Website dashboard](examples/website.json):
+
+```sh
+make build
+sample_dir=$(mktemp -d)
+PROMETHEUS_EXAMPLE_OUTPUT="$sample_dir" go test -run '^TestExportSyntheticExamples$' -count=1
+website="$sample_dir/website-gray4-0"
+dist/renderer --config "$website/config.json" --context "$website/context.json" \
+  --input "$website" --now 2026-11-07T12:00:00+09:00 \
+  --webcappi-url http://127.0.0.1:8080 --output examples/sample-en.png
+```
+
+## Synthetic examples and browser checks
+
+The tracked examples include [summary](examples/summary.json),
+[history](examples/history.json) and [daily](examples/daily.json) energy
+dashboards alongside the website dashboard. They use synthetic metric names
+and public example hosts, without credentials.
 Export deterministic Context/configuration/snapshot/HTML sets for both palettes
 and orientations (fixed now `2026-11-07T12:00:00+09:00`):
 

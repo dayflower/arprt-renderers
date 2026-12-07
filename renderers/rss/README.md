@@ -3,6 +3,8 @@
 Display headlines, summaries, thumbnails, and metadata from one RSS feed. ARPRT is an independent, unofficial Kubernetes controller for TRMNL
 BYOS, with no affiliation with or endorsement by TRMNL.
 
+![Maplewood Local News feed showing three sample headlines with summaries](examples/sample-en.png)
+
 ## Quick start
 
 Use an ARPRT installation with the `ArprtScreen` CRD. The published image

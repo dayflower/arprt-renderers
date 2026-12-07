@@ -1,5 +1,17 @@
 # Countdown development
 
+## README sample
+
+Use a [local webcappi](https://github.com/dayflower/webcappi#quick-start) at
+`http://127.0.0.1:8080`. From this renderer directory, render the example with
+the clock fixed to December 7, 2026 in Tokyo:
+
+```sh
+ARPRT_SAMPLE_WEBCAPPI=http://127.0.0.1:8080 \
+ARPRT_SAMPLE_OUTPUT=examples/sample-en.png \
+go test -run '^TestExportReadmeSample$' -count=1
+```
+
 ## Local rendering
 
 ```sh

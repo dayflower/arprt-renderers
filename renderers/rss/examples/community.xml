@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Maplewood Local News</title>
+    <link>https://news.example.com/</link>
+    <description>Fictional neighborhood news from Maplewood.</description>
+    <language>en</language>
+    <item>
+      <title>Library extends its weekend hours</title>
+      <link>https://news.example.com/library-hours</link>
+      <pubDate>Sat, 07 Nov 2026 09:00:00 +0900</pubDate>
+      <description>The library will stay open until 6 p.m. on Saturdays. The reading room and book return desk will follow the new hours.</description>
+    </item>
+    <item>
+      <title>Autumn market returns to the square</title>
+      <link>https://news.example.com/autumn-market</link>
+      <pubDate>Fri, 06 Nov 2026 12:00:00 +0900</pubDate>
+      <description>Local growers and bakers will set up stalls on Sunday morning. Bring a reusable bag for apples, squash, and fresh bread.</description>
+    </item>
+    <item>
+      <title>Volunteers prepare the garden for winter</title>
+      <link>https://news.example.com/community-garden</link>
+      <pubDate>Thu, 05 Nov 2026 16:00:00 +0900</pubDate>
+      <description>Neighbors will clear the vegetable beds and spread mulch at the community garden. Tools and gloves will be available.</description>
+    </item>
+  </channel>
+</rss>

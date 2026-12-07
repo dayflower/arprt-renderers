@@ -3,6 +3,8 @@
 Display iCalendar subscriptions as a month grid or an upcoming agenda. ARPRT is an independent, unofficial Kubernetes controller for TRMNL
 BYOS, with no affiliation with or endorsement by TRMNL.
 
+![Community Calendar month view with timed and all-day events](examples/sample-en.png)
+
 ## Quick start
 
 Use an ARPRT installation with the `ArprtScreen` CRD. The published image

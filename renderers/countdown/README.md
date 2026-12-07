@@ -3,6 +3,8 @@
 Display the number of calendar days until a configured date. ARPRT is an independent, unofficial Kubernetes controller for TRMNL
 BYOS, with no affiliation with or endorsement by TRMNL.
 
+![Christmas countdown showing 18 days to go](examples/sample-en.png)
+
 ## Quick start
 
 Use an ARPRT installation with the `ArprtScreen` CRD. The published image

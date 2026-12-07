@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "timezone": "Asia/Tokyo",
+  "prometheus": {"url": "http://prometheus.example:9090"},
+  "layout": {
+    "landscape": {
+      "areas": ["heading", "summary", "website-traffic"],
+      "rows": "34px 104px 1fr"
+    }
+  },
+  "panels": [
+    {"id": "heading", "type": "text", "text": "Demo Website"},
+    {
+      "id": "summary",
+      "type": "group",
+      "panels": [
+        {
+          "id": "website-requests",
+          "type": "value",
+          "title": "Requests per minute",
+          "query": "example_website_requests_per_minute",
+          "suffix": " req/min"
+        },
+        {
+          "id": "website-p95",
+          "type": "value",
+          "title": "p95 response time",
+          "query": "example_website_response_time_p95_ms",
+          "suffix": " ms"
+        }
+      ]
+    },
+    {
+      "id": "website-traffic",
+      "type": "line",
+      "title": "Request traffic (req/min) · Last 24 hours",
+      "range": "24h",
+      "minStep": "1h",
+      "series": [{"query": "example_website_requests_per_minute", "legend": "Web"}]
+    }
+  ]
+}
