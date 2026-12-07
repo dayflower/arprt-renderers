@@ -5,6 +5,8 @@ Dashboards can show current values, line histories, hourly or daily bars, and
 text. ARPRT is an independent, unofficial Kubernetes controller for TRMNL BYOS.
 ARPRT has no affiliation with or endorsement by TRMNL.
 
+![Demo Website dashboard with request rate, p95 response time, and 24 hours of request traffic](examples/sample-en.png)
+
 ## Quick start
 
 You need an ARPRT controller with its `ArprtScreen` CRD installed, a Prometheus
@@ -66,8 +68,8 @@ ConfigMap's `config.json` and add a `prometheus.auth` block if your API requires
 The [configuration reference](CONFIGURATION.md) covers all settings, query
 variables, resource limits, snapshots, and display behavior. See the
 [JSON Schema](config.schema.json) and the [summary](examples/summary.json),
-[history](examples/history.json), and [daily](examples/daily.json) dashboards
-for examples.
+[history](examples/history.json), [daily](examples/daily.json), and
+[Demo Website](examples/website.json) dashboards for examples.
 
 ## Development and validation
 

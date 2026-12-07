@@ -3,6 +3,8 @@
 Display current conditions and daily, hourly, or weekly forecasts from Open-Meteo. ARPRT is an independent, unofficial Kubernetes controller for TRMNL
 BYOS, with no affiliation with or endorsement by TRMNL.
 
+![Weather screen for Tokyo with current conditions and hourly and seven-day forecasts](https://raw.githubusercontent.com/dayflower/arprt/main/notes/images/weather-renderer.png)
+
 ## Quick start
 
 Use an ARPRT installation with the `ArprtScreen` CRD. The published image

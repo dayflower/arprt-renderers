@@ -1,5 +1,16 @@
 # Today development
 
+## README sample
+
+From this renderer directory, prepare the default fonts and render the English
+date with the clock fixed to November 7, 2026 in Tokyo:
+
+```sh
+make setup
+ARPRT_SAMPLE_OUTPUT=examples/sample-en.png \
+go test -run '^TestExportReadmeSample$' -count=1
+```
+
 ## Local rendering
 
 ```sh

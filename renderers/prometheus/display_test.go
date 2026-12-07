@@ -24,8 +24,23 @@ func syntheticModel(t *testing.T, c Config, target Context) (Plan, Model, map[st
 	for _, r := range plan.Requests {
 		var result any
 		kind := "vector"
-		switch r.Role {
-		case "range":
+		switch {
+		case r.Panel == "website-traffic":
+			kind = "matrix"
+			hourly := []int{
+				232, 250, 261, 246, 224, 197, 174, 139, 111, 92, 74, 59,
+				48, 43, 40, 36, 41, 49, 76, 108, 153, 186, 209, 227, 240,
+			}
+			values := make([]any, 0, len(hourly))
+			for i, v := range hourly {
+				values = append(values, []any{r.Start + int64(i)*r.Step, fmt.Sprint(v)})
+			}
+			result = []any{map[string]any{"metric": map[string]string{}, "values": values}}
+		case r.Panel == "website-requests":
+			result = []any{map[string]any{"metric": map[string]string{}, "value": []any{r.Time, "240"}}}
+		case r.Panel == "website-p95":
+			result = []any{map[string]any{"metric": map[string]string{}, "value": []any{r.Time, "128"}}}
+		case r.Role == "range":
 			kind = "matrix"
 			series := []any{}
 			for si := 0; si < len(c.Panels)+1 && si < 2; si++ {
@@ -163,7 +178,7 @@ func TestExportSyntheticExamples(t *testing.T) {
 	if out == "" {
 		t.Skip("set PROMETHEUS_EXAMPLE_OUTPUT to export synthetic examples")
 	}
-	for _, name := range []string{"summary", "history", "daily"} {
+	for _, name := range []string{"summary", "history", "daily", "website"} {
 		b, err := os.ReadFile(filepath.Join("examples", name+".json"))
 		if err != nil {
 			t.Fatal(err)

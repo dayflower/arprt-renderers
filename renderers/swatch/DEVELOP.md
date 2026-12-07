@@ -1,5 +1,16 @@
 # Swatch development
 
+## README sample
+
+From this renderer directory, render the built-in colors and the Spectra 6
+reference palette with the default font:
+
+```sh
+make build
+dist/renderer --context examples/context.json --config fixtures/config.json \
+  --output examples/sample-en.png
+```
+
 ## Local rendering
 
 ```sh

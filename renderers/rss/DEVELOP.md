@@ -1,5 +1,18 @@
 # RSS development
 
+## README sample
+
+Use a [local webcappi](https://github.com/dayflower/webcappi#quick-start) at
+`http://127.0.0.1:8080`. From this renderer directory, render the
+[fictional feed](examples/community.xml):
+
+```sh
+make build
+dist/renderer --context fixtures/render-context-v1.json \
+  --input examples/community.xml --profile generic --images=false \
+  --webcappi-url http://127.0.0.1:8080 --output examples/sample-en.png
+```
+
 ## Local rendering
 
 Install Go (toolchain pinned in `go.mod`), Make, Docker and Python 3 for container
